@@ -9,7 +9,7 @@ C++ source code and build files for the software
 - [cmake](cmake)  
   CMake instructions for making all the nmos-cpp libraries and test suite, used by the top-level **[CMakeLists.txt](CMakeLists.txt)**
 - [cpprest](cpprest)  
-  Extensions to the [C++ REST SDK](https://github.com/Microsoft/cpprestsdk)
+  Extensions to the [C++ REST SDK](https://github.com/cpprest-lts/cpprestsdk)
 - [detail](detail)  
   Small general purpose utilties and header files to facilitate cross-platform development
 - [jwk](jwk)  

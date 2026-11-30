@@ -69,9 +69,12 @@ The following configurations, defined by the [build-test](.github/workflows/src/
 
 | Platform | Version                   | Build Options                                  | Test Options                                                       |
 |----------|---------------------------|------------------------------------------------|--------------------------------------------------------------------|
+| Linux    | Ubuntu 26.04 (GCC 15.2.0) | Avahi                                          | Secure Communications<br/>Multicast DNS-SD                         |
+| Linux    | Ubuntu 26.04 (GCC 15.2.0) | Avahi, C++23                                   | Secure Communications<br/>IS-10 Authorization<br/>Multicast DNS-SD |
+| Linux    | Ubuntu 26.04 (GCC 15.2.0) | Avahi, Boost 1.90.0 (without Conan)            | Secure Communications<br/>IS-10 Authorization<br/>Multicast DNS-SD |
 | Linux    | Ubuntu 24.04 (GCC 13.3.0) | Avahi                                          | Secure Communications<br/>Multicast DNS-SD                         |
 | Linux    | Ubuntu 24.04 (GCC 13.3.0) | Avahi                                          | Secure Communications<br/>IS-10 Authorization<br/>Multicast DNS-SD |
-| Linux    | Ubuntu 24.04 (GCC 13.3.0) | Avahi, Boost 1.65.1 (without Conan)            | Secure Communications<br/>IS-10 Authorization<br/>Multicast DNS-SD |
+| Linux    | Ubuntu 24.04 (GCC 13.3.0) | Avahi, Boost 1.66.0 (without Conan)            | Secure Communications<br/>IS-10 Authorization<br/>Multicast DNS-SD |
 | Linux    | Ubuntu 22.04 (GCC 11.4.0) | Avahi                                          | Secure Communications<br/>IS-10 Authorization<br/>Multicast DNS-SD |
 | Linux    | Ubuntu 22.04 (GCC 11.4.0) | Avahi                                          | Secure Communications<br/>IS-10 Authorization<br/>Unicast DNS-SD   |
 | Linux    | Ubuntu 22.04 (GCC 11.4.0) | mDNSResponder                                  | Secure Communications<br/>IS-10 Authorization<br/>Multicast DNS-SD |
@@ -146,6 +149,7 @@ The implementation is designed to be extended. Development is ongoing, following
 
 Recent activity on the project (newest first):
 
+- Moved to the [cpprest-lts](https://github.com/cpprest-lts) forks of the C++ REST SDK and WebSocket++, which require Boost 1.66.0 or higher, and added Ubuntu 26.04 and C++23 builds to CI
 - Added Visual Studio 2026 and Boost 1.65.1 builds to CI, and updated dependencies
 - Added support for VSF TR-10-8 IPMX Link Offset Delay, and the TR-10-9 default IPMX multicast addresses and DNS-SD browse strategy
 - Added validation of registered `ext_` transport parameters against the NMOS Parameter Registers
