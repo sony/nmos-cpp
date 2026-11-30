@@ -433,6 +433,14 @@ jobs:
       run: |
         echo "CONAN_INSTALL_EXTRA_ARGS=${CONAN_INSTALL_EXTRA_ARGS:+$CONAN_INSTALL_EXTRA_ARGS\;}-s\;compiler.version=194\;-c\;tools.microsoft.msbuild:vs_version=18" >> $GITHUB_ENV
 
+    # With a Visual Studio generator, the OpenSSL check in cpprestsdk 2.10.21+cpprest-lts fails
+    # to configure (https://github.com/cpprest-lts/cpprestsdk/issues/74), so preset its result.
+    - name: preset cpprestsdk openssl check (vs generator)
+      if: matrix.vs_generator && matrix.use_conan == true
+      shell: bash
+      run: |
+        echo "CONAN_INSTALL_EXTRA_ARGS=${CONAN_INSTALL_EXTRA_ARGS:+$CONAN_INSTALL_EXTRA_ARGS\;}-c\;cpprestsdk/*:tools.cmake.cmaketoolchain:extra_variables={'_SSL_LEAK_SUPPRESS_AVAILABLE':'OFF'}" >> $GITHUB_ENV
+
     - name: enable conan
       if: matrix.use_conan == true
       shell: bash
