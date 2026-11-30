@@ -14,6 +14,9 @@ __pragma(warning(disable:4701)) // e.g. potentially uninitialized local variable
 #endif
 // it seems impossible to get rid of the dependencies of Boost.Asio on Boost.System and Boost.Date_Time
 #define BOOST_ASIO_DISABLE_BOOST_REGEX
+// websocketpp/common/type_traits.hpp uses boost::is_same without including it,
+// when websocketpp does not detect the standard type traits, e.g. with MSVC
+#include <boost/type_traits/is_same.hpp>
 #include "websocketpp/config/boost_config.hpp"
 #include "websocketpp/config/asio.hpp"
 #include "websocketpp/logger/levels.hpp"
