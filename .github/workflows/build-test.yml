@@ -1,4 +1,5 @@
 # This file is auto generated, changes should be made to src/* then run build.sh to regenerate this file
+# build.sh uses kojo, https://github.com/DannyBen/kojo
 
 name: 'build-test'
 
