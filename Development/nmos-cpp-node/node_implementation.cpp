@@ -2391,6 +2391,29 @@ nmos::channelmapping_activation_handler make_node_implementation_channelmapping_
     };
 }
 
+// Example IS-10 Authorization callback to start the authorization code grant flow request
+// this is required for OAuth clients which use Authorization Code Flow to obtain the access token
+// this implementation does not launch a browser (or any other external process) itself - it simply logs
+// the uri the user needs to visit to grant authorization, at error severity so that it's visible by default
+// applications that want to automatically open a browser should supply their own handler via
+// node_implementation::on_request_authorization_code, e.g. one which launches the platform's browser directly
+// (not via a command shell) with the uri as a single argument, to avoid the possibility of command/shell injection
+// note: the authorization_code_uri consists of the authorization endpoint, client_id, redirect_uri, scope and state parameters etc
+// See https://specs.amwa.tv/is-10/latest/Behaviour%20-%20Token%20Requests/#authorization-request-and-response
+// See https://www.rfc-editor.org/info/rfc6749/#section-4.1
+// See https://github.com/sony/nmos-cpp/blob/master/Documents/Authorization.md#authorization-code-grant
+nmos::experimental::request_authorization_code_handler make_request_authorization_code_handler(slog::base_gate& gate)
+{
+    return[&gate](const web::uri& authorization_code_uri)
+    {
+        slog::log<slog::severities::error>(gate, SLOG_FLF) << "Open a browser and visit the following URI to start the authorization code flow: " << authorization_code_uri.to_string();
+
+        // The authorization code flow process (obtaining the access token) is expected to be completed within the time specified in the settings;
+        // otherwise, the authorization code flow process will be considered failed
+        // See authorization_code_flow_max in settings.h
+    };
+}
+
 // Example Annotation API patch callback to update resource labels, descriptions and tags
 nmos::annotation_patch_merger make_node_implementation_annotation_patch_merger(const nmos::settings& settings, slog::base_gate& gate)
 {
@@ -2898,5 +2921,6 @@ nmos::experimental::node_implementation make_node_implementation(nmos::node_mode
         .on_create_device_model_object(make_create_device_model_object_handler(gate)) // may be omitted if either IS-14 not required, or IS-14 Rebuild functionality not required
         .on_get_lost_packet_counters(make_node_implementation_get_lost_packet_counters_handler(gate)) // may be omitted if IS-12/BCP-008-1 not required
         .on_get_late_packet_counters(make_node_implementation_get_late_packet_counters_handler(gate)) // may be omitted if IS-12/BCP-008-1 not required
-        .on_reset_monitor(make_node_implementation_reset_monitor_handler(gate)); // may be omitted if IS-12/BCP-008-1 not required
+        .on_reset_monitor(make_node_implementation_reset_monitor_handler(gate)) // may be omitted if IS-12/BCP-008-1 not required
+        .on_request_authorization_code(make_request_authorization_code_handler(gate)); // may be omitted if IS-10 OAuth client uses the Authorization Code Flow to obtain the access token is not required
 }

@@ -118,6 +118,12 @@ namespace nmos
         // callback on requesting to start off the authorization code grant flow
         // callbacks from this function are called with the model locked, and may read or write directly to the model
         // this callback should not throw exceptions
+        // note: this is invoked with the uri the user needs to visit (in a browser of their choosing) to grant
+        // authorization; the default handler (see make_request_authorization_code_handler) simply logs the uri
+        // at an appropriate severity, since the library itself has no business launching external processes such
+        // as a web browser; an application wanting that behaviour should supply its own handler, e.g. one which
+        // launches a browser without ever invoking a command shell (so as to avoid any possibility of command/
+        // shell injection via the uri)
         typedef std::function<void(const web::uri& authorization_code_uri)> request_authorization_code_handler;
 
         // helper function to load from the authorization clients file
@@ -131,9 +137,6 @@ namespace nmos
 
         // construct callback to save authorization client metadata to file based on seed_id from settings
         save_authorization_client_handler make_save_authorization_client_handler(const nmos::settings& settings, slog::base_gate& gate);
-
-        // construct callback to start the authorization code flow request on a browser
-        request_authorization_code_handler make_request_authorization_code_handler(slog::base_gate& gate);
 
         // callback to validate OAuth 2.0 authorization access token
         // this callback should not throw exceptions

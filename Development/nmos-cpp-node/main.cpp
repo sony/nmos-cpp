@@ -137,8 +137,8 @@ int main(int argc, char* argv[])
 
         // only configure communication with Authorization server if IS-10/BCP-003-02 is required
         // Note:
-        // the validate_authorization callback must be set up before executing the make_node_server where make_node_api, make_connection_api, make_events_api, and make_channelmapping_api are set up
-        // the ws_validate_authorization callback must be set up before executing the make_node_server where make_events_ws_validate_handler is set up
+        // the validate_authorization callback must be set up before executing make_node_server, where all the IS-10-required APIs are configured
+        // the ws_validate_authorization callback must be set up before executing the make_node_server where all the IS-10-required WS APIa are configured
         // the get_authorization_bearer_token callback must be set up before executing the make_node_server where make_http_client_config is set up
         nmos::experimental::authorization_state authorization_state;
         if (nmos::experimental::fields::server_authorization(node_model.settings))
@@ -153,8 +153,7 @@ int main(int argc, char* argv[])
                 .on_get_authorization_bearer_token(nmos::experimental::make_get_authorization_bearer_token_handler(authorization_state, gate))
                 .on_load_authorization_clients(nmos::experimental::make_load_authorization_clients_handler(node_model.settings, gate))
                 .on_save_authorization_client(nmos::experimental::make_save_authorization_client_handler(node_model.settings, gate))
-                .on_load_rsa_private_keys(nmos::make_load_rsa_private_keys_handler(node_model.settings, gate)) // may be omitted, only required for OAuth client which is using Private Key JWT as the requested authentication method for the token endpoint
-                .on_request_authorization_code(nmos::experimental::make_request_authorization_code_handler(gate)); // may be omitted, only required for OAuth client which is using the Authorization Code Flow to obtain the access token
+                .on_load_rsa_private_keys(nmos::make_load_rsa_private_keys_handler(node_model.settings, gate)); // may be omitted, only required for OAuth client which is using Private Key JWT as the requested authentication method for the token endpoint
         }
 
         // only configure the following callbacks if IS-12/BCP-008-01 is required
