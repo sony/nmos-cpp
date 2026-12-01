@@ -25,7 +25,8 @@ namespace nmos
             router.support(U("/") + api.pattern, methods::GET, [](http_request req, http_response res, const string_t&, const route_parameters&)
             {
                 set_reply(res, status_codes::TemporaryRedirect); // or status_codes::MovedPermanently?
-                res.headers().add(web::http::header_names::location, req.request_uri().path() + U('/'));
+                // the query, as well as the path, identifies the resource, see RFC 3986 Section 3.4
+                res.headers().add(web::http::header_names::location, web::uri_builder().set_path(req.request_uri().path() + U('/')).set_query(req.request_uri().query()).to_string());
                 return pplx::task_from_result(true);
             });
 
