@@ -137,8 +137,8 @@ int main(int argc, char* argv[])
 
         // only configure communication with Authorization server if IS-10/BCP-003-02 is required
         // Note:
-        // the validate_authorization callback must be set up before executing make_node_server, where all the IS-10-required APIs are configured
-        // the ws_validate_authorization callback must be set up before executing the make_node_server where all the IS-10-required WS APIs are configured
+        // the validate_authorization callback must be set up before executing make_node_server, where all the APIs which require IS-10 are configured
+        // the ws_validate_authorization callback must be set up before executing the make_node_server where all the WS APIs which require IS-10 are configured
         // the get_authorization_bearer_token callback must be set up before executing the make_node_server where make_http_client_config is set up
         nmos::experimental::authorization_state authorization_state;
         if (nmos::experimental::fields::server_authorization(node_model.settings))
