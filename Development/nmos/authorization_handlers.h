@@ -118,6 +118,18 @@ namespace nmos
         // callback on requesting to start off the authorization code grant flow
         // callbacks from this function are called with the model locked, and may read or write directly to the model
         // this callback should not throw exceptions
+        // note: this is invoked with the uri the user needs to visit (in a browser of their choosing) to grant
+        // authorization; the default handler (see make_request_authorization_code_handler) simply logs the uri
+        // at an appropriate severity, since the library itself has no business launching external processes such
+        // as a web browser; an application wanting that behaviour should supply its own handler, e.g. one which
+        // launches a browser without ever invoking a command shell (so as to avoid any possibility of command/
+        // shell injection via the uri)
+        // note: the authorization_code_uri consists of the authorization endpoint, client_id, redirect_uri, scope and state parameters etc
+        // see https://specs.amwa.tv/is-10/latest/Behaviour%20-%20Token%20Requests/#authorization-request-and-response
+        // see https://tools.ietf.org/html/rfc6749#section-4.1
+        // see https://github.com/sony/nmos-cpp/blob/master/Documents/Authorization.md#authorization-code-grant
+        // note: as it is not easy to specify the 'content-type' used in the browser programmatically; this can be easily fixed
+        // by installing a browser header modifier extension such as ModHeader, which can be used to add the missing 'content-type' header.
         typedef std::function<void(const web::uri& authorization_code_uri)> request_authorization_code_handler;
 
         // helper function to load from the authorization clients file
