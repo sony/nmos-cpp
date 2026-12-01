@@ -111,9 +111,9 @@
     //   mdns    | local.      | mdns
     //"dns_sd_browse_mode": 0,
 
-    // host_address/host_addresses [registry, node]: IP addresses used to construct response headers (e.g. 'Link' or 'Location'), and host and URL fields in the data model
-    //"host_address": "127.0.0.1",
-    //"host_addresses": array-of-ip-address-strings,
+    // host_address/host_addresses [registry, node]: IP addresses used to construct response headers (e.g. 'Link' or 'Location'), and host and URL fields in the data model, so not loopback addresses
+    //"host_address": "192.0.2.1", // when omitted, the first of host_addresses is used
+    //"host_addresses": array-of-ip-address-strings, // when omitted, the host's non-loopback addresses are used
 
     // is04_versions [registry, node]: used to specify the enabled API versions (advertised via 'api_ver') for a version-locked configuration
     //"is04_versions": ["v1.2", "v1.3"],
