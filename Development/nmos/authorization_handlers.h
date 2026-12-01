@@ -124,6 +124,12 @@ namespace nmos
         // as a web browser; an application wanting that behaviour should supply its own handler, e.g. one which
         // launches a browser without ever invoking a command shell (so as to avoid any possibility of command/
         // shell injection via the uri)
+        // note: the authorization_code_uri consists of the authorization endpoint, client_id, redirect_uri, scope and state parameters etc
+        // see https://specs.amwa.tv/is-10/latest/Behaviour%20-%20Token%20Requests/#authorization-request-and-response
+        // see https://tools.ietf.org/html/rfc6749#section-4.1
+        // see https://github.com/sony/nmos-cpp/blob/master/Documents/Authorization.md#authorization-code-grant
+        // note: as it is not easy to specify the 'content-type' used in the browser programmatically; this can be easily fixed
+        // by installing a browser header modifier extension such as ModHeader, which can be used to add the missing 'content-type' header.
         typedef std::function<void(const web::uri& authorization_code_uri)> request_authorization_code_handler;
 
         // helper function to load from the authorization clients file
@@ -137,6 +143,9 @@ namespace nmos
 
         // construct callback to save authorization client metadata to file based on seed_id from settings
         save_authorization_client_handler make_save_authorization_client_handler(const nmos::settings& settings, slog::base_gate& gate);
+
+        // construct callback to start the authorization code flow request on a browser
+        request_authorization_code_handler make_request_authorization_code_handler(slog::base_gate& gate);
 
         // callback to validate OAuth 2.0 authorization access token
         // this callback should not throw exceptions

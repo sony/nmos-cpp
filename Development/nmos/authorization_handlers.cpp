@@ -177,6 +177,31 @@ namespace nmos
             };
         }
 
+        // construct callback to start the authorization code grant flow request
+        // this is required for OAuth clients which use Authorization Code Flow to obtain the access token
+        // this implementation does not launch a browser (or any other external process) itself - it simply logs
+        // the uri the user needs to visit to grant authorization, at warning severity so that it's visible by default
+        // applications that want to automatically open a browser should supply their own handler via
+        // node_implementation::on_request_authorization_code, e.g. one which launches the platform's browser directly
+        // (not via a command shell) with the uri as a single argument, to avoid the possibility of command/shell injection
+        // note: the authorization_code_uri consists of the authorization endpoint, client_id, redirect_uri, scope and state parameters etc
+        // see https://specs.amwa.tv/is-10/latest/Behaviour%20-%20Token%20Requests/#authorization-request-and-response
+        // see https://tools.ietf.org/html/rfc6749#section-4.1
+        // see https://github.com/sony/nmos-cpp/blob/master/Documents/Authorization.md#authorization-code-grant
+        // note: as it is not easy to specify the 'content-type' used in the browser programmatically; this can be easily fixed
+        // by installing a browser header modifier extension such as ModHeader, which can be used to add the missing 'content-type' header.
+        nmos::experimental::request_authorization_code_handler make_request_authorization_code_handler(slog::base_gate& gate)
+        {
+            return[&gate](const web::uri& authorization_code_uri)
+            {
+                slog::log<slog::severities::warning>(gate, SLOG_FLF) << "Open a browser and visit the following URI to start the authorization code flow: " << authorization_code_uri.to_string();
+
+                // The authorization code flow process (obtaining the access token) is expected to be completed within the time specified in the settings;
+                // otherwise, the authorization code flow process will be considered failed
+                // See authorization_code_flow_max in settings.h
+            };
+        }
+
         // construct callback to validate OAuth 2.0 authorization access token
         validate_authorization_token_handler make_validate_authorization_token_handler(authorization_state& authorization_state, slog::base_gate& gate)
         {
