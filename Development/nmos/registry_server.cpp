@@ -91,7 +91,7 @@ namespace nmos
 
             static const utility::string_t query_ws_path_prefix{ U("/x-nmos/query/") };
 
-            // query ws handlers
+            // Query WebSocket API handlers
             {
                 auto& query_ws_entry = registry_server.ws_handlers[{ {}, nmos::fields::query_ws_port(registry_model.settings) }][query_ws_path_prefix];
                 query_ws_entry.first = nmos::make_query_ws_api(query_id, registry_model, query_ws_entry.second, registry_implementation.ws_validate_authorization, gate);

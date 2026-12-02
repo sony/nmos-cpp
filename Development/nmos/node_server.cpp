@@ -92,13 +92,13 @@ namespace nmos
             static const utility::string_t events_ws_path_prefix{ U("/x-nmos/events/") };
             static const utility::string_t control_protocol_ws_path_prefix{ U("/x-nmos/ncp/") };
 
-            // events ws handlers
+            // Events WebSocket API handlers
             {
                 auto& events_ws_entry = node_server.ws_handlers[{ {}, events_ws_port }][events_ws_path_prefix];
                 events_ws_entry.first = nmos::make_events_ws_api(node_model, events_ws_entry.second, node_implementation.ws_validate_authorization, gate);
             }
 
-            // control protocol ws handlers
+            // Control Protocol WebSocket API handlers
             if (control_protocol_enabled)
             {
                 auto& control_protocol_ws_entry = node_server.ws_handlers[{ {}, control_protocol_ws_port }][control_protocol_ws_path_prefix];
