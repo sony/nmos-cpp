@@ -21,7 +21,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-22.04, ubuntu-24.04, windows-2025]
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04, windows-2025]
         install_mdns: [false, true]
         use_conan: [true]
         force_cpprest_asio: [false, true]
@@ -52,6 +52,13 @@ jobs:
           # don't force ASIO for ubuntu platforms
           - os: ubuntu-24.04
             force_cpprest_asio: true
+          - os: ubuntu-26.04
+            install_mdns: true
+          - os: ubuntu-26.04
+            dns_sd_mode: unicast
+          # don't force ASIO for ubuntu platforms
+          - os: ubuntu-26.04
+            force_cpprest_asio: true
         include:
           # exercise std::filesystem on VS 2026; regular windows-2025 jobs use the minimum standard
           - os: windows-2025
@@ -70,7 +77,23 @@ jobs:
             dns_sd_mode: multicast
             enable_authorization: true
             vs_generator: 'Visual Studio 17 2022'
-          # additional build to test against an older Boost release (1.65) that is no longer
+          # exercise C++23 with the newest GCC; on Windows, C++20 or later makes the Conan Boost recipe
+          # build Boost.Cobalt, which fails with Boost 1.91.0 (https://github.com/conan-io/conan-center-index/issues/30414)
+          - os: ubuntu-26.04
+            install_mdns: false
+            use_conan: true
+            force_cpprest_asio: false
+            dns_sd_mode: multicast
+            enable_authorization: true
+            cxx_standard: 23
+          # additional build to test against the system Boost release, instead of using conan
+          - os: ubuntu-26.04
+            install_mdns: false
+            use_conan: false
+            force_cpprest_asio: false
+            dns_sd_mode: multicast
+            enable_authorization: true
+          # additional build to test against the minimum Boost release (1.66) that is no longer
           # packaged by Ubuntu 24.04, so it is built from source instead of using conan
           - os: ubuntu-24.04
             install_mdns: false
@@ -78,7 +101,7 @@ jobs:
             force_cpprest_asio: false
             dns_sd_mode: multicast
             enable_authorization: true
-            boost_version: '1.65.1'
+            boost_version: '1.66.0'
 
     steps:
     - uses: actions/checkout@v5
@@ -107,6 +130,9 @@ jobs:
           build_name="${{ matrix.os }}_asio_$authorization_mode$cxx_standard_suffix"
         else
           build_name="${{ matrix.os }}_$authorization_mode$cxx_standard_suffix"
+        fi
+        if [[ "${{ matrix.use_conan }}" == "false" ]]; then
+          build_name="${build_name}_noconan"
         fi
         if [[ -n "${{ matrix.boost_version }}" ]]; then
           build_name="${build_name}_boost${{ matrix.boost_version }}"
@@ -325,7 +351,7 @@ jobs:
         fi
 
         cd ${{ env.RUNNER_WORKSPACE }}
-        git clone --recurse-submodules --branch v2.10.19 https://github.com/Microsoft/cpprestsdk
+        git clone --recurse-submodules --branch v2.10.21+cpprest-lts https://github.com/cpprest-lts/cpprestsdk
         cd cpprestsdk/Release
         mkdir build
         cd build
@@ -406,6 +432,14 @@ jobs:
       shell: bash
       run: |
         echo "CONAN_INSTALL_EXTRA_ARGS=${CONAN_INSTALL_EXTRA_ARGS:+$CONAN_INSTALL_EXTRA_ARGS\;}-s\;compiler.version=194\;-c\;tools.microsoft.msbuild:vs_version=18" >> $GITHUB_ENV
+
+    # With a Visual Studio generator, the OpenSSL check in cpprestsdk 2.10.21+cpprest-lts fails to
+    # configure until https://github.com/conan-io/conan-center-index/pull/31602 is published, so preset its result.
+    - name: preset cpprestsdk openssl check (vs generator)
+      if: matrix.vs_generator && matrix.use_conan == true
+      shell: bash
+      run: |
+        echo "CONAN_INSTALL_EXTRA_ARGS=${CONAN_INSTALL_EXTRA_ARGS:+$CONAN_INSTALL_EXTRA_ARGS\;}-c\;cpprestsdk/*:tools.cmake.cmaketoolchain:extra_variables={'_SSL_LEAK_SUPPRESS_AVAILABLE':'OFF'}" >> $GITHUB_ENV
 
     - name: enable conan
       if: matrix.use_conan == true

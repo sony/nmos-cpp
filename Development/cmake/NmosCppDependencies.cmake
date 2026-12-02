@@ -1,8 +1,7 @@
 # Boost
 
-set(BOOST_VERSION_MIN "1.54.0")
-set(BOOST_VERSION_CUR "1.86.0")
-# note: 1.57.0 doesn't work due to https://svn.boost.org/trac10/ticket/10754
+set(BOOST_VERSION_MIN "1.66.0")
+set(BOOST_VERSION_CUR "1.91.0")
 # note: some components are only required for one platform or other
 # so find_package(Boost) is called after adding those components
 # adding the "headers" component seems to be unnecessary (and the target alias "boost" doesn't work at all)
@@ -106,7 +105,7 @@ add_library(nmos-cpp::Boost ALIAS Boost)
 
 # note: 2.10.16 or higher is recommended (which is the first version with cpprestsdk-configVersion.cmake)
 set(CPPRESTSDK_VERSION_MIN "2.10.11")
-set(CPPRESTSDK_VERSION_CUR "2.10.19")
+set(CPPRESTSDK_VERSION_CUR "2.10.21")
 find_package(cpprestsdk REQUIRED)
 if(NOT cpprestsdk_VERSION)
     message(STATUS "Found cpprestsdk unknown version; minimum version: " ${CPPRESTSDK_VERSION_MIN})
@@ -139,7 +138,7 @@ if(DEFINED WEBSOCKETPP_INCLUDE_DIR)
     message(STATUS "Using configured websocketpp include directory at " ${WEBSOCKETPP_INCLUDE_DIR})
 else()
     set(WEBSOCKETPP_VERSION_MIN "0.5.1")
-    set(WEBSOCKETPP_VERSION_CUR "0.8.2")
+    set(WEBSOCKETPP_VERSION_CUR "0.8.4")
     find_package(websocketpp REQUIRED)
     if(NOT websocketpp_VERSION)
         message(STATUS "Found websocketpp unknown version; minimum version: " ${WEBSOCKETPP_VERSION_MIN})

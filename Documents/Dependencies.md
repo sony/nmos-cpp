@@ -8,9 +8,11 @@ More details are given below.
 - The [CMake](https://cmake.org/) build tools
 - The [Conan](https://conan.io) package manager
 - A few of the [Boost C++ Libraries](http://www.boost.org/)
-- The [C++ REST SDK](https://github.com/Microsoft/cpprestsdk), for client-server communication over REST APIs
+- The [C++ REST SDK](https://github.com/cpprest-lts/cpprestsdk), for client-server communication over REST APIs
+  - The cpprest-lts project maintains this fork of Microsoft's [C++ REST SDK](https://github.com/microsoft/cpprestsdk), which is no longer updated.
   - This library incorporates some third-party material including WebSocket++, and also relies on e.g. some of the Boost C++ Libraries and [OpenSSL](https://www.openssl.org/).
-- The [WebSocket++](https://github.com/zaphoyd/websocketpp) header-only C++ websocket client/server library, to implement Query API websocket subscriptions
+- The [WebSocket++](https://github.com/cpprest-lts/websocketpp) header-only C++ websocket client/server library, to implement Query API websocket subscriptions
+  - The cpprest-lts project also maintains this fork of [WebSocket++](https://github.com/zaphoyd/websocketpp).
 - For JSON Schema validation, the [Modern C++ JSON schema validator](https://github.com/pboettch/json-schema-validator) library, which is implemented on top of [JSON for Modern C++](https://github.com/nlohmann/json)
 - For creating and validating JSON Web Tokens, the [Thalhammer/jwt-cpp](https://github.com/Thalhammer/jwt-cpp) header only library
 - For DNS Service Discovery (DNS-SD), the [Bonjour SDK](https://developer.apple.com/bonjour/) on Windows, and on Linux either [Avahi](https://www.avahi.org/) or Apple's [mDNSResponder](https://opensource.apple.com/tarballs/mDNSResponder/) (another name for Bonjour)
@@ -22,7 +24,7 @@ The following instructions describe how to prepare these external dependencies w
 
 On Windows, Visual Studio 2015 or higher is required.
 
-On Linux, ``g++`` (the GNU project C++ compiler) is supported; GCC 11 and GCC 13 are tested.
+On Linux, ``g++`` (the GNU project C++ compiler) is supported; GCC 11, GCC 13 and GCC 15 are tested.
 
 Notes:
 - C++11 [thread-safe function-local static initialization](https://en.cppreference.com/w/cpp/language/storage_duration#Static_local_variables) is required, so **Visual Studio 2013 is not supported**.
@@ -75,11 +77,10 @@ If using Conan, this section can be skipped.
 
 1. Download a [recent release](http://www.boost.org/users/download/)
    Notes:
-   - Several Boost releases have been tested, including Version 1.86.0 and Version 1.65.1
-   - Boost 1.87+ is not yet supported: it removes deprecated Asio APIs still required by
-     the C++ REST SDK 2.10.19 and WebSocket++ 0.8.2
+   - Boost 1.66.0 or higher is required
+   - Several Boost releases have been tested, including Version 1.91.0, Version 1.90.0 and Version 1.66.0
    - On Linux distributions, a Boost libraries package may already be installed, e.g. Ubuntu 24.04 LTS has Version 1.83.0
-2. Expand the archive so that, for example, the boost\_1\_86\_0 directory is at the same level as the nmos-cpp directory
+2. Expand the archive so that, for example, the boost\_1\_91\_0 directory is at the same level as the nmos-cpp directory
 3. Build and stage (or install) the following Boost libraries for your platform/toolset:
    - atomic
    - chrono
@@ -130,11 +131,11 @@ If using Conan, this section can be skipped.
 <summary>If not using Conan...</summary>
 
 1. Get the source code
-   - Clone the [repo](https://github.com/Microsoft/cpprestsdk/) and its submodules, and check out the v2.10.19 tag
+   - Clone the [repo](https://github.com/cpprest-lts/cpprestsdk/) and its submodules, and check out the v2.10.21+cpprest-lts tag
      The ``git clone`` command option ``--recurse-submodules`` (formerly ``--recursive``) simplifies [cloning a project with submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules#_cloning_submodules).
      For example:
      ```
-     git clone --recurse-submodules --branch v2.10.19 https://github.com/Microsoft/cpprestsdk <home-dir>/cpprestsdk
+     git clone --recurse-submodules --branch v2.10.21+cpprest-lts https://github.com/cpprest-lts/cpprestsdk <home-dir>/cpprestsdk
      ```
      Note: The downloadable archives created by GitHub cannot be used on their own since they don't include submodules.
 2. Use CMake to configure for your platform
@@ -149,8 +150,8 @@ If using Conan, this section can be skipped.
      - Set ``Boost_USE_STATIC_LIBS`` (BOOL) to ``1`` (true)
    - If CMake cannot find it automatically, set hints for [finding Boost](https://cmake.org/cmake/help/latest/module/FindBoost.html), for example:
      - *Either* set ``Boost_DIR`` (PATH) to the location of the installed BoostConfig.cmake (since Boost 1.70.0)
-     - *Or* set ``BOOST_INCLUDEDIR`` (PATH) and ``BOOST_LIBRARYDIR`` (PATH) to the appropriate full paths, e.g. *``<home-dir>``*``/boost_1_86_0``
-       and *``<home-dir>``*``/boost_1_86_0/x64/lib`` respectively to match the suggested ``b2`` command
+     - *Or* set ``BOOST_INCLUDEDIR`` (PATH) and ``BOOST_LIBRARYDIR`` (PATH) to the appropriate full paths, e.g. *``<home-dir>``*``/boost_1_91_0``
+       and *``<home-dir>``*``/boost_1_91_0/x64/lib`` respectively to match the suggested ``b2`` command
    - Due to interactions with other dependencies, it may also be necessary to explicitly set ``WERROR`` (BOOL) to ``0`` so that compiler warnings are not treated as errors
    - To speed up the build by omitting the C++ REST SDK sample apps and test suite, set ``BUILD_SAMPLES`` and ``BUILD_TESTS`` (BOOL) to ``0`` (false)
 3. Use CMake to generate build/project files, and then build *and* install
@@ -169,8 +170,8 @@ cmake .. ^
   -DCPPREST_EXCLUDE_COMPRESSION:BOOL="1" ^
   -DCMAKE_CONFIGURATION_TYPES:STRING="Debug;Release" ^
   -DBoost_USE_STATIC_LIBS:BOOL="1" ^
-  -DBOOST_INCLUDEDIR:PATH="<home-dir>/boost_1_86_0" ^
-  -DBOOST_LIBRARYDIR:PATH="<home-dir>/boost_1_86_0/x64/lib" ^
+  -DBOOST_INCLUDEDIR:PATH="<home-dir>/boost_1_91_0" ^
+  -DBOOST_LIBRARYDIR:PATH="<home-dir>/boost_1_91_0/x64/lib" ^
   -DWERROR:BOOL="0" ^
   -DBUILD_SAMPLES:BOOL="0" ^
   -DBUILD_TESTS:BOOL="0"
@@ -217,7 +218,7 @@ If using Conan, this section can be skipped.
 <details>
 <summary>If not using Conan...</summary>
 
-WebSocket++ v0.8.2 (latest release at the time) is included as a submodule within the C++ REST SDK source tree, so a separate installation is not necessary.
+WebSocket++ v0.8.4+cpprest-lts is included as a submodule within the C++ REST SDK source tree, so a separate installation is not necessary.
 Note: WebSocket++ v0.5.1 and v0.7.0 have also been tested.
 
 (The [Getting Started](Getting-Started.md) instructions explain how to set ``WEBSOCKETPP_INCLUDE_DIR`` in order to use the included version when building nmos-cpp.)

@@ -94,7 +94,7 @@ echo "import option ; import feature ; using gcc : arm : arm-linux-gnueabihf-g++
 ```sh
 # Fetch the library.
 cd ~
-git clone --recurse-submodules https://github.com/Microsoft/cpprestsdk.git
+git clone --recurse-submodules https://github.com/cpprest-lts/cpprestsdk.git
 
 # Configure for cross-compiling.
 cd cpprestsdk/Release
