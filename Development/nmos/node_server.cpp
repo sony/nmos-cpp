@@ -77,6 +77,15 @@ namespace nmos
 
             node_server.api_routers[{ {}, nmos::fields::events_port(node_model.settings) }].mount({}, nmos::make_events_api(node_model, validate_authorization ? validate_authorization(nmos::experimental::scopes::events) : nullptr, gate));
 
+            // Events WebSocket API handlers
+
+            const utility::string_t events_ws_path_prefix{ U("/x-nmos/events/") };
+            const auto& events_ws_port = nmos::fields::events_ws_port(node_model.settings);
+            {
+                auto& events_ws_entry = node_server.ws_handlers[{ {}, events_ws_port }][events_ws_path_prefix];
+                events_ws_entry.first = nmos::make_events_ws_api(node_model, events_ws_entry.second, node_implementation.ws_validate_authorization, gate);
+            }
+
             // Configure the Channel Mapping API
 
             node_server.api_routers[{ {}, nmos::fields::channelmapping_port(node_model.settings) }].mount({}, nmos::make_channelmapping_api(node_model, node_implementation.validate_map, validate_authorization ? validate_authorization(nmos::experimental::scopes::channelmapping) : nullptr, gate));
@@ -85,20 +94,11 @@ namespace nmos
 
             node_server.api_routers[{ {}, nmos::fields::configuration_port(node_model.settings) }].mount({}, nmos::make_configuration_api(node_model, validate_authorization ? validate_authorization(nmos::experimental::scopes::configuration) : nullptr, node_implementation.get_control_protocol_class_descriptor, node_implementation.get_control_protocol_datatype_descriptor, node_implementation.get_control_protocol_method_descriptor, node_implementation.create_validation_fingerprint, node_implementation.validate_validation_fingerprint, node_implementation.get_read_only_modification_allow_list, node_implementation.remove_device_model_object, node_implementation.create_device_model_object, node_implementation.control_protocol_property_changed, gate));
 
-            const auto& events_ws_port = nmos::fields::events_ws_port(node_model.settings);
+            // Control Protocol WebSocket API handlers
+
+            const utility::string_t control_protocol_ws_path_prefix{ U("/x-nmos/ncp/") };
             const auto& control_protocol_enabled = (0 <= nmos::fields::control_protocol_ws_port(node_model.settings));
             const auto& control_protocol_ws_port = nmos::fields::control_protocol_ws_port(node_model.settings);
-
-            static const utility::string_t events_ws_path_prefix{ U("/x-nmos/events/") };
-            static const utility::string_t control_protocol_ws_path_prefix{ U("/x-nmos/ncp/") };
-
-            // Events WebSocket API handlers
-            {
-                auto& events_ws_entry = node_server.ws_handlers[{ {}, events_ws_port }][events_ws_path_prefix];
-                events_ws_entry.first = nmos::make_events_ws_api(node_model, events_ws_entry.second, node_implementation.ws_validate_authorization, gate);
-            }
-
-            // Control Protocol WebSocket API handlers
             if (control_protocol_enabled)
             {
                 auto& control_protocol_ws_entry = node_server.ws_handlers[{ {}, control_protocol_ws_port }][control_protocol_ws_path_prefix];

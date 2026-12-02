@@ -89,9 +89,9 @@ namespace nmos
             // See https://specs.amwa.tv/is-04/releases/v1.2.0/APIs/schemas/with-refs/queryapi-subscriptions-websocket.html
             const nmos::id query_id = nmos::make_repeatable_id(nmos::experimental::fields::seed_id(registry_model.settings), U("/x-nmos/query"));
 
-            static const utility::string_t query_ws_path_prefix{ U("/x-nmos/query/") };
-
             // Query WebSocket API handlers
+
+            const utility::string_t query_ws_path_prefix{ U("/x-nmos/query/") };
             {
                 auto& query_ws_entry = registry_server.ws_handlers[{ {}, nmos::fields::query_ws_port(registry_model.settings) }][query_ws_path_prefix];
                 query_ws_entry.first = nmos::make_query_ws_api(query_id, registry_model, query_ws_entry.second, registry_implementation.ws_validate_authorization, gate);
