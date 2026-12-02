@@ -38,6 +38,8 @@ A number of grant types are defined in _OAuth 2.0_, but the IS-10/BCP-003-02 spe
 
 This is the recommended grant type and should be used if the Client runs within a web browser (for instance a Broadcast Controller). An authorization code is returned by the Authorization Server via the Client's redirect URI. The Client can then exchange this code for a time-limited access token, which can be renewed with the refresh token.
 
+Note: It is not easy to specify the 'content-type' used in the browser programmatically; this can be easily fixed by installing a browser header modifier extension such as ModHeader, which can be used to add the missing 'content-type' header.
+
 For public clients, there is a risk of an attacker hijacking the authorization code. To prevent this _Proof Key for Code Exchange_ (PKCE) is used to further secure the Authorization Code grant.
 
 The PCKE steps are:

@@ -91,7 +91,8 @@ namespace nmos
                             if (index_redirect.second)
                             {
                                 set_reply(res, status_codes::TemporaryRedirect); // or status_codes::MovedPermanently?
-                                res.headers().add(web::http::header_names::location, boost::algorithm::erase_tail_copy(req.request_uri().path(), (int)relative_path.size()) + index_redirect.first);
+                                // the query, as well as the path, identifies the resource, see RFC 3986 Section 3.4
+                                res.headers().add(web::http::header_names::location, web::uri_builder().set_path(boost::algorithm::erase_tail_copy(req.request_uri().path(), (int)relative_path.size()) + index_redirect.first).set_query(req.request_uri().query()).to_string());
 
                                 return pplx::task_from_result(true);
                             }
