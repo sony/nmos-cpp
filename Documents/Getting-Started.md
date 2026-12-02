@@ -2,7 +2,7 @@
 
 The following instructions describe how to set up and build this software.
 
-The test platforms include Windows with Visual Studio 2022 and 2026, and Linux with GCC 11.4.0 and GCC 13.3.0 (see [Build Status](../README.md#build-status)).
+The test platforms include Windows with Visual Studio 2026 and 2022, and Linux with GCC 15.2.0 and GCC 11.4.0 (see [Build Status](../README.md#build-status)).
 Specific instructions for [cross-compiling for Raspberry Pi](Raspberry-Pi.md) are also provided.
 
 Notes:
@@ -32,8 +32,8 @@ Notes:
 
      - If CMake cannot find it automatically, set hints for [finding Boost](https://cmake.org/cmake/help/latest/module/FindBoost.html), for example:
        - *Either* set ``Boost_DIR`` (PATH) to the location of the installed *BoostConfig.cmake* (since Boost 1.70.0)
-       - *Or* set ``BOOST_INCLUDEDIR`` (PATH) and ``BOOST_LIBRARYDIR`` (PATH) to the appropriate full paths, e.g. *``<home-dir>``*``/boost_1_86_0``
-         and *``<home-dir>``*``/boost_1_86_0/x64/lib`` respectively to match the suggested ``b2`` command
+       - *Or* set ``BOOST_INCLUDEDIR`` (PATH) and ``BOOST_LIBRARYDIR`` (PATH) to the appropriate full paths, e.g. *``<home-dir>``*``/boost_1_91_0``
+         and *``<home-dir>``*``/boost_1_91_0/x64/lib`` respectively to match the suggested ``b2`` command
      - If CMake cannot find them automatically, set hints for finding the C++ REST SDK and WebSocket++, for example:
        - Set ``cpprestsdk_DIR`` (PATH) to the location of the installed *cpprestsdk-config.cmake*
        - *Either* set ``websocketpp_DIR`` (PATH) to the location of the installed *websocketpp-config.cmake*
@@ -80,8 +80,8 @@ cmake .. ^
   -G "Visual Studio 17 2022" ^
   -DCMAKE_CONFIGURATION_TYPES:STRING="Debug;Release" ^
   -DBoost_USE_STATIC_LIBS:BOOL="1" ^
-  -DBOOST_INCLUDEDIR:PATH="<home-dir>/boost_1_86_0" ^
-  -DBOOST_LIBRARYDIR:PATH="<home-dir>/boost_1_86_0/x64/lib" ^
+  -DBOOST_INCLUDEDIR:PATH="<home-dir>/boost_1_91_0" ^
+  -DBOOST_LIBRARYDIR:PATH="<home-dir>/boost_1_91_0/x64/lib" ^
   -DWEBSOCKETPP_INCLUDE_DIR:PATH="<home-dir>/cpprestsdk/Release/libs/websocketpp" ^
   -DNMOS_CPP_USE_SUPPLIED_JSON_SCHEMA_VALIDATOR:BOOL="1" ^
   -DNMOS_CPP_USE_SUPPLIED_JWT_CPP:BOOL="1"
@@ -165,7 +165,7 @@ The application can also be run with other options, for example to run a single 
 Use ``--help`` to display usage information.
 
 Notes:
-- On Windows, the correct configuration of the C++ REST SDK library (e.g. cpprestsdk140_2_10.dll or cpprest140_2_10d.dll) needs to be on the ``PATH`` or copied into the output directory.
+- On Windows, the correct configuration of the C++ REST SDK library (e.g. cpprest143_2_10.dll or cpprest143_2_10d.dll) needs to be on the ``PATH`` or copied into the output directory.
 - Intermittent failures of the DNS Service Discovery (DNS-SD) tests may be encountered because short time-outs and no retries are used in the test code.
   However if these tests fail repeatedly a system problem may need to be diagnosed.
 

@@ -103,8 +103,7 @@ add_library(nmos-cpp::Boost ALIAS Boost)
 
 # cpprestsdk
 
-# note: 2.10.16 or higher is recommended (which is the first version with cpprestsdk-configVersion.cmake)
-set(CPPRESTSDK_VERSION_MIN "2.10.11")
+set(CPPRESTSDK_VERSION_MIN "2.10.19")
 set(CPPRESTSDK_VERSION_CUR "2.10.21")
 find_package(cpprestsdk REQUIRED)
 if(NOT cpprestsdk_VERSION)
@@ -137,7 +136,7 @@ add_library(nmos-cpp::cpprestsdk ALIAS cpprestsdk)
 if(DEFINED WEBSOCKETPP_INCLUDE_DIR)
     message(STATUS "Using configured websocketpp include directory at " ${WEBSOCKETPP_INCLUDE_DIR})
 else()
-    set(WEBSOCKETPP_VERSION_MIN "0.5.1")
+    set(WEBSOCKETPP_VERSION_MIN "0.8.0")
     set(WEBSOCKETPP_VERSION_CUR "0.8.4")
     find_package(websocketpp REQUIRED)
     if(NOT websocketpp_VERSION)
