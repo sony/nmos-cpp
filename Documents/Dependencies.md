@@ -24,7 +24,7 @@ The following instructions describe how to prepare these external dependencies w
 
 On Windows, Visual Studio 2015 or higher is required.
 
-On Linux, ``g++`` (the GNU project C++ compiler) is supported; GCC 11, GCC 13 and GCC 15 are tested.
+On Linux, ``g++`` (the GNU project C++ compiler) is supported; versions including GCC 15 and GCC 11 have been tested.
 
 Notes:
 - C++11 [thread-safe function-local static initialization](https://en.cppreference.com/w/cpp/language/storage_duration#Static_local_variables) is required, so **Visual Studio 2013 is not supported**.
@@ -61,7 +61,7 @@ By default nmos-cpp uses [Conan](https://conan.io) to download most of its depen
 2. Install or upgrade Conan using `pip install --upgrade conan~=2.20`
    Notes:
    - On some platforms with Python 2 and Python 3 both installed this may need to be `pip3 install --upgrade conan~=2.20`
-   - Conan 2.2 or higher is required; dependencies may require a higher version; version 2.34.0 has been tested
+   - Conan 2.2 or higher is required; dependencies may require a higher version; version 2.35.0 has been tested
    - Conan 1.X is no longer supported
 3. Install a [DNS Service Discovery](#dns-service-discovery) implementation, since this isn't currently handled by Conan
 
@@ -78,7 +78,7 @@ If using Conan, this section can be skipped.
 1. Download a [recent release](http://www.boost.org/users/download/)
    Notes:
    - Boost 1.66.0 or higher is required
-   - Several Boost releases have been tested, including Version 1.91.0, Version 1.90.0 and Version 1.66.0
+   - Versions including 1.91.0 and 1.66.0 have been tested
    - On Linux distributions, a Boost libraries package may already be installed, e.g. Ubuntu 24.04 LTS has Version 1.83.0
 2. Expand the archive so that, for example, the boost\_1\_91\_0 directory is at the same level as the nmos-cpp directory
 3. Build and stage (or install) the following Boost libraries for your platform/toolset:
@@ -219,7 +219,6 @@ If using Conan, this section can be skipped.
 <summary>If not using Conan...</summary>
 
 WebSocket++ v0.8.4+cpprest-lts is included as a submodule within the C++ REST SDK source tree, so a separate installation is not necessary.
-Note: WebSocket++ v0.5.1 and v0.7.0 have also been tested.
 
 (The [Getting Started](Getting-Started.md) instructions explain how to set ``WEBSOCKETPP_INCLUDE_DIR`` in order to use the included version when building nmos-cpp.)
 
@@ -234,7 +233,7 @@ If using Conan, this section can be skipped.
 The C++ REST SDK depends on [OpenSSL](https://www.openssl.org/) (to implement secure HTTP and/or secure WebSockets).
 The nmos-cpp codebase also uses OpenSSL directly to implement the specific requirements of [AMWA BCP-003-01 Secure Communication in NMOS Systems](https://specs.amwa.tv/bcp-003-01/) and [AMWA BCP-003-02 Authorization in NMOS Systems](https://specs.amwa.tv/bcp-003-02/).
 
-OpenSSL version 3 is recommended, and version 3.5.7 (latest 3.5 LTS release at the time) has been tested.
+OpenSSL version 3 is recommended, and versions including 3.5.9 and 3.0.13 have been tested.
 It is currently also possible to use OpenSSL v1.1.1, although [this OpenSSL release is now end of life](https://www.openssl.org/blog/blog/2023/09/11/eol-111/index.html).
 
 1. Download and install a recent release
