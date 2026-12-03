@@ -82,6 +82,8 @@ BST_TEST_CASE(testWebSocketListenerCloseWhileAccepting)
                     {
                         socket.connect(endpoint, ec);
                     }
+                    // close abortively, so that TIME_WAIT sockets don't use up the ephemeral port range
+                    socket.set_option(boost::asio::socket_base::linger(true, 0), ec);
                     socket.close(ec);
                 }
             });
@@ -90,8 +92,10 @@ BST_TEST_CASE(testWebSocketListenerCloseWhileAccepting)
         try
         {
             const auto until = std::chrono::steady_clock::now() + std::chrono::seconds(2);
-            while (std::chrono::steady_clock::now() < until)
+            for (int cycle = 0; std::chrono::steady_clock::now() < until; ++cycle)
             {
+                // how long the listener needs to be open for a connection to be accepted varies by machine
+                std::this_thread::sleep_for(std::chrono::microseconds(100 * (cycle % 5)));
                 ws.close().wait();
                 ws.open().wait();
             }
