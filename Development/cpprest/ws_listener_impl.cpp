@@ -1,5 +1,6 @@
 #include "cpprest/ws_listener.h"
 
+#include <future>
 #include <mutex>
 #include <set>
 #include "detail/pragma_warnings.h"
@@ -429,9 +430,34 @@ namespace web
                                 // Unless there is specific problem I believe that this is the currently expected behavior."
                                 // See https://github.com/zaphoyd/websocketpp/issues/556#issuecomment-221563661
 
-                                if (server.is_listening())
+                                // the accept loop runs on the listener thread, and Asio objects are not thread-safe,
+                                // so stop listening on that thread, which keeps running until stop_perpetual below
+                                if (thread.joinable())
                                 {
-                                    server.stop_listening();
+                                    std::promise<websocketpp::lib::error_code> stopped;
+                                    const auto stop_listening = [&]
+                                    {
+                                        try
+                                        {
+                                            websocketpp::lib::error_code ec;
+                                            if (server.is_listening())
+                                            {
+                                                server.stop_listening(ec);
+                                            }
+                                            stopped.set_value(ec);
+                                        }
+                                        catch (...)
+                                        {
+                                            stopped.set_exception(std::current_exception());
+                                        }
+                                    };
+#if BOOST_VERSION >= 106600
+                                    websocketpp::lib::asio::post(server.get_io_service(), stop_listening);
+#else
+                                    server.get_io_service().post(stop_listening);
+#endif
+                                    const auto ec = stopped.get_future().get();
+                                    if (ec) throw websocketpp::exception(ec);
                                 }
 
                                 connections_t cons;
