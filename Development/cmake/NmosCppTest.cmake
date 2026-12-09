@@ -40,12 +40,14 @@ set(NMOS_CPP_TEST_MDNS_TEST_HEADERS
     )
 
 set(NMOS_CPP_TEST_NMOS_TEST_SOURCES
+    nmos/test/admin_ui_test.cpp
     nmos/test/annotation_api_test.cpp
     nmos/test/api_utils_test.cpp
     nmos/test/bcp_008_test.cpp
     nmos/test/capabilities_test.cpp
     nmos/test/channels_test.cpp
     nmos/test/condition_variable_test.cpp
+    nmos/test/connection_api_test.cpp
     nmos/test/connection_resources_test.cpp
     nmos/test/constraints_test.cpp
     nmos/test/configuration_methods_test.cpp
@@ -56,12 +58,14 @@ set(NMOS_CPP_TEST_NMOS_TEST_SOURCES
     nmos/test/control_protocol_utils_test.cpp
     nmos/test/did_sdid_test.cpp
     nmos/test/event_type_test.cpp
+    nmos/test/ipmx_test.cpp
     nmos/test/json_validator_test.cpp
     nmos/test/jwt_generator_test.cpp
     nmos/test/jwt_validation_test.cpp
     nmos/test/log_gate_test.cpp
     nmos/test/mdns_test.cpp
     nmos/test/node_interfaces_test.cpp
+    nmos/test/node_server_test.cpp
     nmos/test/paging_utils_test.cpp
     nmos/test/query_api_test.cpp
     nmos/test/resources_test.cpp

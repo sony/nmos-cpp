@@ -367,14 +367,15 @@ namespace nmos
                 web::json::insert(settings, std::make_pair(nmos::fields::host_address, nmos::fields::host_addresses(settings)[0]));
             }
 
+            // the registry server does not serve the Annotation API, so its node should not advertise it
+            if (registry) web::json::insert(settings, std::make_pair(nmos::fields::annotation_port, -1));
+
             // if any of the specific "<api>_port" settings were omitted, use "http_port" if present
             if (settings.has_field(nmos::fields::http_port))
             {
                 const auto http_port = nmos::fields::http_port(settings);
                 // can't share a port between an http_listener and a websocket_listener, so use next higher port
                 const auto ws_port = http_port + 1;
-                // can't share a port between the events ws and the control protocol ws
-                const auto ncp_ws_port = ws_port + 1;
                 if (registry) web::json::insert(settings, std::make_pair(nmos::fields::query_port, http_port));
                 if (registry) web::json::insert(settings, std::make_pair(nmos::fields::query_ws_port, ws_port));
                 if (registry) web::json::insert(settings, std::make_pair(nmos::fields::registration_port, http_port));
@@ -394,7 +395,7 @@ namespace nmos
                 if (registry) web::json::insert(settings, std::make_pair(nmos::experimental::fields::schemas_port, http_port));
                 web::json::insert(settings, std::make_pair(nmos::experimental::fields::authorization_redirect_port, http_port));
                 web::json::insert(settings, std::make_pair(nmos::experimental::fields::jwks_uri_port, http_port));
-                if (!registry) web::json::insert(settings, std::make_pair(nmos::fields::control_protocol_ws_port, ncp_ws_port));
+                if (!registry) web::json::insert(settings, std::make_pair(nmos::fields::control_protocol_ws_port, ws_port));
                 if (!registry) web::json::insert(settings, std::make_pair(nmos::fields::configuration_port, http_port));
             }
         }

@@ -8,9 +8,11 @@ More details are given below.
 - The [CMake](https://cmake.org/) build tools
 - The [Conan](https://conan.io) package manager
 - A few of the [Boost C++ Libraries](http://www.boost.org/)
-- The [C++ REST SDK](https://github.com/Microsoft/cpprestsdk), for client-server communication over REST APIs
+- The [C++ REST SDK](https://github.com/cpprest-lts/cpprestsdk), for client-server communication over REST APIs
+  - The cpprest-lts project maintains this fork of Microsoft's [C++ REST SDK](https://github.com/microsoft/cpprestsdk), which is no longer updated.
   - This library incorporates some third-party material including WebSocket++, and also relies on e.g. some of the Boost C++ Libraries and [OpenSSL](https://www.openssl.org/).
-- The [WebSocket++](https://github.com/zaphoyd/websocketpp) header-only C++ websocket client/server library, to implement Query API websocket subscriptions
+- The [WebSocket++](https://github.com/cpprest-lts/websocketpp) header-only C++ websocket client/server library, to implement Query API websocket subscriptions
+  - The cpprest-lts project also maintains this fork of [WebSocket++](https://github.com/zaphoyd/websocketpp).
 - For JSON Schema validation, the [Modern C++ JSON schema validator](https://github.com/pboettch/json-schema-validator) library, which is implemented on top of [JSON for Modern C++](https://github.com/nlohmann/json)
 - For creating and validating JSON Web Tokens, the [Thalhammer/jwt-cpp](https://github.com/Thalhammer/jwt-cpp) header only library
 - For DNS Service Discovery (DNS-SD), the [Bonjour SDK](https://developer.apple.com/bonjour/) on Windows, and on Linux either [Avahi](https://www.avahi.org/) or Apple's [mDNSResponder](https://opensource.apple.com/tarballs/mDNSResponder/) (another name for Bonjour)
@@ -22,10 +24,10 @@ The following instructions describe how to prepare these external dependencies w
 
 On Windows, Visual Studio 2015 or higher is required.
 
-On Linux, ``g++`` (the GNU project C++ compiler) is supported; the GCC 4.8 release series is tested, although a more recent compiler is to be recommended!
+On Linux, ``g++`` (the GNU project C++ compiler) is supported; versions including GCC 15 and GCC 11 have been tested.
 
 Notes:
-- **Visual Studio 2013 is not supported**, because it does not implement C++11 [thread-safe function-local static initialization](https://en.cppreference.com/w/cpp/language/storage_duration#Static_local_variables).
+- C++11 [thread-safe function-local static initialization](https://en.cppreference.com/w/cpp/language/storage_duration#Static_local_variables) is required, so **Visual Studio 2013 is not supported**.
 - For the same reason, Visual Studio 2015 onwards with ``/Zc:threadSafeInit-``, and GCC with ``--fno-threadsafe-statics``, are also not supported.
 
 Specific instructions for [cross-compiling for Raspberry Pi](Raspberry-Pi.md) are also provided.
@@ -34,9 +36,10 @@ Specific instructions for [cross-compiling for Raspberry Pi](Raspberry-Pi.md) ar
 
 1. Download and install a recent [CMake stable release](https://cmake.org/download/#latest) for your platform
    Notes:
-   - Currently, CMake 3.24 or higher is required in order to use the Conan package manager; version 4.1.0 (latest release at the time) has been tested
+   - Currently, CMake 3.24 or higher is required in order to use the Conan package manager; version 4.4.0 has been tested
+     (CMake 4.2 or higher is required for the Visual Studio 18 2026 generator, but is not a hard project requirement)
    - Pre-built binary distributions are available for many platforms
-   - On Linux distributions, e.g. Ubuntu 14.04 LTS (long-term support), the pre-built binary version available via ``apt-get`` may be too out-of-date
+   - On Linux distributions, the pre-built binary version available via ``apt-get`` may be too out-of-date, e.g. Ubuntu 22.04 LTS (long-term support) has CMake 3.22
      Fetch, build and install a suitable version:
      ```sh
      wget "https://cmake.org/files/v3.24/cmake-3.24.2.tar.gz"
@@ -58,7 +61,7 @@ By default nmos-cpp uses [Conan](https://conan.io) to download most of its depen
 2. Install or upgrade Conan using `pip install --upgrade conan~=2.20`
    Notes:
    - On some platforms with Python 2 and Python 3 both installed this may need to be `pip3 install --upgrade conan~=2.20`
-   - Conan 2.2 or higher is required; dependencies may require a higher version; version 2.20.1 (latest release at the time) has been tested
+   - Conan 2.2 or higher is required; dependencies may require a higher version; version 2.35.0 has been tested
    - Conan 1.X is no longer supported
 3. Install a [DNS Service Discovery](#dns-service-discovery) implementation, since this isn't currently handled by Conan
 
@@ -74,9 +77,10 @@ If using Conan, this section can be skipped.
 
 1. Download a [recent release](http://www.boost.org/users/download/)
    Notes:
-   - Several Boost releases have been tested, including Version 1.83.0 (latest release at the time) and Version 1.54.0
-   - On Linux distributions, a Boost libraries package may already be installed, e.g. Ubuntu 14.04 LTS has Version 1.54.0
-2. Expand the archive so that, for example, the boost\_1\_83\_0 directory is at the same level as the nmos-cpp directory
+   - Boost 1.66.0 or higher is required
+   - Versions including 1.91.0 and 1.66.0 have been tested
+   - On Linux distributions, a Boost libraries package may already be installed, e.g. Ubuntu 24.04 LTS has Version 1.83.0
+2. Expand the archive so that, for example, the boost\_1\_91\_0 directory is at the same level as the nmos-cpp directory
 3. Build and stage (or install) the following Boost libraries for your platform/toolset:
    - atomic
    - chrono
@@ -85,10 +89,10 @@ If using Conan, this section can be skipped.
    - system
    - thread
 
-For example, on Windows, for Visual Studio 2019:
+For example, on Windows, for Visual Studio 2022:
 ```sh
 bootstrap
-b2 toolset=msvc-14.2 ^
+b2 toolset=msvc-14.3 ^
   --prefix=. ^
   --with-atomic ^
   --with-chrono ^
@@ -127,11 +131,11 @@ If using Conan, this section can be skipped.
 <summary>If not using Conan...</summary>
 
 1. Get the source code
-   - Clone the [repo](https://github.com/Microsoft/cpprestsdk/) and its submodules, and check out the v2.10.19 tag
+   - Clone the [repo](https://github.com/cpprest-lts/cpprestsdk/) and its submodules, and check out the v2.10.21+cpprest-lts tag
      The ``git clone`` command option ``--recurse-submodules`` (formerly ``--recursive``) simplifies [cloning a project with submodules](https://git-scm.com/book/en/v2/Git-Tools-Submodules#_cloning_submodules).
      For example:
      ```
-     git clone --recurse-submodules --branch v2.10.19 https://github.com/Microsoft/cpprestsdk <home-dir>/cpprestsdk
+     git clone --recurse-submodules --branch v2.10.21+cpprest-lts https://github.com/cpprest-lts/cpprestsdk <home-dir>/cpprestsdk
      ```
      Note: The downloadable archives created by GitHub cannot be used on their own since they don't include submodules.
 2. Use CMake to configure for your platform
@@ -146,28 +150,28 @@ If using Conan, this section can be skipped.
      - Set ``Boost_USE_STATIC_LIBS`` (BOOL) to ``1`` (true)
    - If CMake cannot find it automatically, set hints for [finding Boost](https://cmake.org/cmake/help/latest/module/FindBoost.html), for example:
      - *Either* set ``Boost_DIR`` (PATH) to the location of the installed BoostConfig.cmake (since Boost 1.70.0)
-     - *Or* set ``BOOST_INCLUDEDIR`` (PATH) and ``BOOST_LIBRARYDIR`` (PATH) to the appropriate full paths, e.g. *``<home-dir>``*``/boost_1_83_0``
-       and *``<home-dir>``*``/boost_1_83_0/x64/lib`` respectively to match the suggested ``b2`` command
+     - *Or* set ``BOOST_INCLUDEDIR`` (PATH) and ``BOOST_LIBRARYDIR`` (PATH) to the appropriate full paths, e.g. *``<home-dir>``*``/boost_1_91_0``
+       and *``<home-dir>``*``/boost_1_91_0/x64/lib`` respectively to match the suggested ``b2`` command
    - Due to interactions with other dependencies, it may also be necessary to explicitly set ``WERROR`` (BOOL) to ``0`` so that compiler warnings are not treated as errors
    - To speed up the build by omitting the C++ REST SDK sample apps and test suite, set ``BUILD_SAMPLES`` and ``BUILD_TESTS`` (BOOL) to ``0`` (false)
 3. Use CMake to generate build/project files, and then build *and* install
-   "Visual Studio 14 2015 Win64" and more recent Visual Studio generators have been tested
+   The Ninja generator and the Visual Studio generators can be used
 
 **Windows**
 
-For example, for Visual Studio 2019:
+For example, for Visual Studio 2022:
 ```
 cd <home-dir>\cpprestsdk\Release
 mkdir build
 cd build
 cmake .. ^
-  -G "Visual Studio 16 2019" ^
+  -G "Visual Studio 17 2022" ^
   -DCPPREST_PPLX_IMPL:STRING="winpplx" ^
   -DCPPREST_EXCLUDE_COMPRESSION:BOOL="1" ^
   -DCMAKE_CONFIGURATION_TYPES:STRING="Debug;Release" ^
   -DBoost_USE_STATIC_LIBS:BOOL="1" ^
-  -DBOOST_INCLUDEDIR:PATH="<home-dir>/boost_1_83_0" ^
-  -DBOOST_LIBRARYDIR:PATH="<home-dir>/boost_1_83_0/x64/lib" ^
+  -DBOOST_INCLUDEDIR:PATH="<home-dir>/boost_1_91_0" ^
+  -DBOOST_LIBRARYDIR:PATH="<home-dir>/boost_1_91_0/x64/lib" ^
   -DWERROR:BOOL="0" ^
   -DBUILD_SAMPLES:BOOL="0" ^
   -DBUILD_TESTS:BOOL="0"
@@ -214,8 +218,7 @@ If using Conan, this section can be skipped.
 <details>
 <summary>If not using Conan...</summary>
 
-WebSocket++ v0.8.2 (latest release at the time) is included as a submodule within the C++ REST SDK source tree, so a separate installation is not necessary.
-Note: WebSocket++ v0.5.1 and v0.7.0 have also been tested.
+WebSocket++ v0.8.4+cpprest-lts is included as a submodule within the C++ REST SDK source tree, so a separate installation is not necessary.
 
 (The [Getting Started](Getting-Started.md) instructions explain how to set ``WEBSOCKETPP_INCLUDE_DIR`` in order to use the included version when building nmos-cpp.)
 
@@ -230,13 +233,13 @@ If using Conan, this section can be skipped.
 The C++ REST SDK depends on [OpenSSL](https://www.openssl.org/) (to implement secure HTTP and/or secure WebSockets).
 The nmos-cpp codebase also uses OpenSSL directly to implement the specific requirements of [AMWA BCP-003-01 Secure Communication in NMOS Systems](https://specs.amwa.tv/bcp-003-01/) and [AMWA BCP-003-02 Authorization in NMOS Systems](https://specs.amwa.tv/bcp-003-02/).
 
-OpenSSL version 3 is recommended, and version 3.5.2 (latest release at the time) has been tested.
+OpenSSL version 3 is recommended, and versions including 3.5.9 and 3.0.13 have been tested.
 It is currently also possible to use OpenSSL v1.1.1, although [this OpenSSL release is now end of life](https://www.openssl.org/blog/blog/2023/09/11/eol-111/index.html).
 
 1. Download and install a recent release
    Notes:
    - On Windows, an installer can be downloaded from [Shining Light Productions - Win32 OpenSSL](https://slproweb.com/products/Win32OpenSSL.html)
-     The Win64 OpenSSL v3.5.2 installer (latest release at the time) has been tested
+     The Win64 OpenSSL v3.5.7 installer (latest 3.5 LTS release at the time) has been tested
    - On Linux distributions, an OpenSSL package may already be available
      For example, Ubuntu 22.04 LTS includes OpenSSL v3.0.2
 

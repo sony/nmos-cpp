@@ -1,5 +1,6 @@
 #include "cpprest/ws_listener.h"
 
+#include <future>
 #include <mutex>
 #include <set>
 #include "detail/pragma_warnings.h"
@@ -14,6 +15,9 @@ __pragma(warning(disable:4701)) // e.g. potentially uninitialized local variable
 #endif
 // it seems impossible to get rid of the dependencies of Boost.Asio on Boost.System and Boost.Date_Time
 #define BOOST_ASIO_DISABLE_BOOST_REGEX
+// websocketpp/common/type_traits.hpp uses boost::is_same without including it,
+// when websocketpp does not detect the standard type traits, e.g. with MSVC
+#include <boost/type_traits/is_same.hpp>
 #include "websocketpp/config/boost_config.hpp"
 #include "websocketpp/config/asio.hpp"
 #include "websocketpp/logger/levels.hpp"
@@ -344,8 +348,13 @@ namespace web
                                     server.set_listen_backlog(configuration().backlog());
                                 }
                                 websocketpp::lib::asio::ip::tcp::resolver resolver(server.get_io_service());
+#if BOOST_VERSION >= 106600
+                                const auto results = resolver.resolve(host, service);
+                                websocketpp::lib::asio::ip::tcp::endpoint endpoint = results.begin()->endpoint();
+#else
                                 websocketpp::lib::asio::ip::tcp::resolver::query query(host, service, {});
                                 websocketpp::lib::asio::ip::tcp::endpoint endpoint = *resolver.resolve(query);
+#endif
                                 websocketpp::lib::error_code ec;
                                 server.listen(endpoint, ec);
                                 // if the error is "Underlying Transport Error" (pass_through), this might be a platform that doesn't support IPv6
@@ -357,8 +366,13 @@ namespace web
                                 {
                                     // retry, limiting ourselves to IPv4
                                     server.get_alog().write(websocketpp::log::alevel::app, "listening with IPv6 failed; retrying with IPv4 only");
+#if BOOST_VERSION >= 106600
+                                    const auto results = resolver.resolve(boost::asio::ip::tcp::v4(), host, service, boost::asio::ip::resolver_base::address_configured);
+                                    websocketpp::lib::asio::ip::tcp::endpoint endpoint = results.begin()->endpoint();
+#else
                                     websocketpp::lib::asio::ip::tcp::resolver::query query(boost::asio::ip::tcp::v4(), host, service);
                                     websocketpp::lib::asio::ip::tcp::endpoint endpoint = *resolver.resolve(query);
+#endif
                                     server.listen(endpoint);
                                 }
                                 // otherwise treat any error as usual
@@ -416,9 +430,34 @@ namespace web
                                 // Unless there is specific problem I believe that this is the currently expected behavior."
                                 // See https://github.com/zaphoyd/websocketpp/issues/556#issuecomment-221563661
 
-                                if (server.is_listening())
+                                // the accept loop runs on the listener thread, and Asio objects are not thread-safe,
+                                // so stop listening on that thread, which keeps running until stop_perpetual below
+                                if (thread.joinable())
                                 {
-                                    server.stop_listening();
+                                    std::promise<websocketpp::lib::error_code> stopped;
+                                    const auto stop_listening = [&]
+                                    {
+                                        try
+                                        {
+                                            websocketpp::lib::error_code ec;
+                                            if (server.is_listening())
+                                            {
+                                                server.stop_listening(ec);
+                                            }
+                                            stopped.set_value(ec);
+                                        }
+                                        catch (...)
+                                        {
+                                            stopped.set_exception(std::current_exception());
+                                        }
+                                    };
+#if BOOST_VERSION >= 106600
+                                    websocketpp::lib::asio::post(server.get_io_service(), stop_listening);
+#else
+                                    server.get_io_service().post(stop_listening);
+#endif
+                                    const auto ec = stopped.get_future().get();
+                                    if (ec) throw websocketpp::exception(ec);
                                 }
 
                                 connections_t cons;

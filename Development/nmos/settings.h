@@ -127,9 +127,9 @@ namespace nmos
         //   mdns    | local.      | mdns
         const web::json::field_as_integer_or dns_sd_browse_mode{ U("dns_sd_browse_mode"), 0 };
 
-        // host_address/host_addresses [registry, node]: IP addresses used to construct response headers (e.g. 'Link' or 'Location'), and host and URL fields in the data model
-        const web::json::field_as_string_or host_address{ U("host_address"), U("127.0.0.1") };
-        const web::json::field_as_array host_addresses{ U("host_addresses") };
+        // host_address/host_addresses [registry, node]: IP addresses used to construct response headers (e.g. 'Link' or 'Location'), and host and URL fields in the data model, so not loopback addresses
+        const web::json::field_as_string_or host_address{ U("host_address"), U("127.0.0.1") }; // when omitted, the first of host_addresses is used
+        const web::json::field_as_array host_addresses{ U("host_addresses") }; // when omitted, the host's non-loopback addresses are used
 
         // is04_versions [registry, node]: used to specify the enabled API versions (advertised via 'api_ver') for a version-locked configuration
         const web::json::field_as_array is04_versions{ U("is04_versions") }; // when omitted, nmos::is04_versions::all is used
@@ -204,7 +204,7 @@ namespace nmos
         // system_port [node]: used to construct request URLs for the System API (if not discovered via DNS-SD)
         const web::json::field_as_integer_or system_port{ U("system_port"), 10641 };
         // control_protocol_ws_port [node]: used to construct request URLs for the Control Protocol websocket, or negative to disable the control protocol features
-        const web::json::field_as_integer_or control_protocol_ws_port{ U("control_protocol_ws_port"), 3218 };
+        const web::json::field_as_integer_or control_protocol_ws_port{ U("control_protocol_ws_port"), 3217 };
         const web::json::field_as_integer_or annotation_port{ U("annotation_port"), 3212 };
         const web::json::field_as_integer_or configuration_port{ U("configuration_port"), 3219 };
         const web::json::field_as_integer_or streamcompatibility_port{ U("streamcompatibility_port"), 3220 };

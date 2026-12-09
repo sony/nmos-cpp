@@ -1,3 +1,4 @@
+#include <clocale>
 #include <fstream>
 #include <iostream>
 #include "cpprest/grant_type.h"
@@ -20,13 +21,24 @@
 #include "nmos/server_utils.h" // for make_http_listener_config
 #include "node_implementation.h"
 
+#ifdef _WIN32
+// On Windows, use the wide command-line arguments, since the narrow ones are converted to the ANSI code page, which may lose characters
+int wmain(int argc, wchar_t* argv[])
+#else
 int main(int argc, char* argv[])
+#endif
 {
     // Construct our data models including mutexes to protect them
 
     nmos::node_model node_model;
 
     nmos::experimental::log_model log_model;
+
+#ifdef _WIN32
+    // The logs are written in UTF-8, so use a UTF-8 locale, with which the C runtime converts
+    // the output to the console code page when writing to the console
+    std::setlocale(LC_CTYPE, ".UTF-8");
+#endif
 
     // Streams for logging, initially configured to write errors to stderr and to discard the access log
     std::filebuf error_log_buf;
@@ -56,7 +68,7 @@ int main(int argc, char* argv[])
         if (argc > 1)
         {
             std::error_code error;
-            node_model.settings = web::json::value::parse(utility::s2us(argv[1]), error);
+            node_model.settings = web::json::value::parse(argv[1], error);
             if (error)
             {
                 std::ifstream file(argv[1]);
@@ -125,8 +137,8 @@ int main(int argc, char* argv[])
 
         // only configure communication with Authorization server if IS-10/BCP-003-02 is required
         // Note:
-        // the validate_authorization callback must be set up before executing the make_node_server where make_node_api, make_connection_api, make_events_api, and make_channelmapping_api are set up
-        // the ws_validate_authorization callback must be set up before executing the make_node_server where make_events_ws_validate_handler is set up
+        // the validate_authorization callback must be set up before executing make_node_server, where all the APIs which require IS-10 are configured
+        // the ws_validate_authorization callback must be set up before executing the make_node_server where all the WS APIs which require IS-10 are configured
         // the get_authorization_bearer_token callback must be set up before executing the make_node_server where make_http_client_config is set up
         nmos::experimental::authorization_state authorization_state;
         if (nmos::experimental::fields::server_authorization(node_model.settings))
