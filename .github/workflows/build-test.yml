@@ -228,7 +228,7 @@ jobs:
         echo "SDKROOT=${active_xcode_version}/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk" >> $GITHUB_ENV
         ifconfig
         echo "CTEST_EXTRA_ARGS=$CTEST_EXTRA_ARGS -E testMdnsResolveAPIs" >> $GITHUB_ENV
-        echo "CTEST_EXPECTED_FAILURES=$CTEST_EXPECTED_FAILURES -R testMdnsResolveAPIs" >> $GITHUB_ENV
+        echo "CTEST_EXPECTED_FAILURES=$CTEST_EXPECTED_FAILURES testMdnsResolveAPIs" >> $GITHUB_ENV
         # add the CRL Distribution Point and the OCSP server to hosts so that it's discoverable when running the AMWA test suite in mDNS mode
         echo -e "$hostip crl.testsuite.nmos.tv\n$hostip ocsp.testsuite.nmos.tv" | sudo tee -a /etc/hosts > /dev/null
         # testssl.sh needs "timeout"
@@ -372,7 +372,7 @@ jobs:
         # (do this before configuring Avahi so any package work finishes first)
         sudo apt-get install -f nscd
         echo "CTEST_EXTRA_ARGS=$CTEST_EXTRA_ARGS -E testMdnsAdvertiseAddress" >> $GITHUB_ENV
-        echo "CTEST_EXPECTED_FAILURES=$CTEST_EXPECTED_FAILURES -R testMdnsAdvertiseAddress" >> $GITHUB_ENV
+        echo "CTEST_EXPECTED_FAILURES=$CTEST_EXPECTED_FAILURES testMdnsAdvertiseAddress" >> $GITHUB_ENV
         # make avahi only respond on the interface of the default route
         # (runner images name it differently, e.g. "eth0" or "enp39s0")
         default_interface=$(ip route show default | awk '{print $5; exit}')
@@ -526,10 +526,17 @@ jobs:
 
     - name: expected unit test failures
       if: env.CTEST_EXPECTED_FAILURES != null
-      continue-on-error: true
       run: |
         cd ${{ env.RUNNER_WORKSPACE }}/build/
-        ctest --output-on-failure${{ matrix.vs_generator && ' -C Release' || '' }} ${{ env.CTEST_EXPECTED_FAILURES }}
+        # fail if any expected failure passes, so that it can be run with the other unit tests
+        failed=0
+        for test in ${{ env.CTEST_EXPECTED_FAILURES }}; do
+          if ctest --output-on-failure${{ matrix.vs_generator && ' -C Release' || '' }} -R "${test}"; then
+            echo "::error::${test} didn't fail as expected"
+            failed=1
+          fi
+        done
+        exit $failed
 
     - name: install
       shell: bash
