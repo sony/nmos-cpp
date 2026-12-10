@@ -243,7 +243,7 @@ REGISTRY_PID=$!
 sleep 2
 # add a persistent Query WebSocket API subscription before running the Registry test suite
 # (--fail-with-body makes an HTTP error status fail the request too; the output is only shown on failure)
-if ! subscription_output=$(curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/subscriptions" -H "Content-Type: application/json" -d "{\"max_update_rate_ms\": 100, \"resource_path\": \"/nodes\", \"params\": {\"label\": \"host1\"}, \"persist\": true, \"secure\": ${secure}}" -sS --fail-with-body 2>&1); then
+if ! subscription_output=$(curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/subscriptions" -H "Content-Type: application/json" -d "{\"max_update_rate_ms\": 100, \"resource_path\": \"/nodes\", \"params\": {\"label\": \"host1\"}, \"persist\": true, \"secure\": ${secure}}" -sS --fail-with-body --ssl-no-revoke 2>&1); then
   echo "${subscription_output}"
   echo "::warning::failed to add subscription"
 fi
