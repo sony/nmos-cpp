@@ -254,15 +254,27 @@ do_run_test IS-04-02 $expected_disabled_IS_04_02 --host "${host}" "${host}" --po
 
 do_run_test IS-09-01 $expected_disabled_IS_09_01 --host "${host}" --port 8088 --version v1.0
 
-exit_code=0
-
-# Check that the Node and Registry still respond; any HTTP status counts, including 401 when authorization is enabled
+# Fail if the Node or Registry has stopped, for example because it crashed, or no longer responds;
+# any HTTP status counts as a response, including 401 when authorization is enabled
 # (--ssl-no-revoke because Schannel on Windows can't check revocation of the test certificates)
-curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem --ssl-no-revoke -sS --max-time 5 -o /dev/null "${node_url}/x-nmos/" || { echo "node not responding"; exit_code=1; }
-curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem --ssl-no-revoke -sS --max-time 5 -o /dev/null "${registry_url}/x-nmos/" || { echo "registry not responding"; exit_code=1; }
+function check_running_and_responding() {
+  if ! kill -0 $2; then
+    echo "::error::$1 not running"
+    return 1
+  fi
+  if ! curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem --ssl-no-revoke -sS --max-time 5 -o /dev/null "$3/x-nmos/"; then
+    echo "::error::$1 not responding"
+    return 1
+  fi
+}
 
-# Stop Node and Registry, and fail if either has already stopped, for example because it crashed
-kill $NODE_PID || { echo "node not running"; exit_code=1; }
-kill $REGISTRY_PID || { echo "registry not running"; exit_code=1; }
+exit_code=0
+check_running_and_responding nmos-cpp-node $NODE_PID "${node_url}" || exit_code=1
+check_running_and_responding nmos-cpp-registry $REGISTRY_PID "${registry_url}" || exit_code=1
+
+# Stop Node and Registry
+kill $NODE_PID || echo "node not running"
+kill $REGISTRY_PID || echo "registry not running"
+
 exit $exit_code
 
