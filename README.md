@@ -1,4 +1,4 @@
-# An NMOS C++ Implementation [![Build Status](https://github.com/sony/nmos-cpp/workflows/build-test/badge.svg)][build-test]
+# An NMOS C++ Implementation [![Build Status](https://github.com/sony/nmos-cpp/actions/workflows/build-test.yml/badge.svg)][build-test]
 [build-test]: https://github.com/sony/nmos-cpp/actions?query=workflow%3Abuild-test
 
 ## Introduction
