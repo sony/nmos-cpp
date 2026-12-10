@@ -15,3 +15,10 @@
   with:
     name: ${{ env.BUILD_NAME }}_results
     path: ${{ runner.workspace }}/nmos-testing/results
+
+- name: check node and registry kept running and responding
+  if: env.NMOS_CPP_FAILED == 'true'
+  shell: bash
+  run: |
+    echo "::error::nmos-cpp-node or nmos-cpp-registry stopped or stopped responding during the AMWA test suites; see nodeoutput and registryoutput in the ${{ env.BUILD_NAME }}_results artifact"
+    exit 1
