@@ -15,3 +15,10 @@
   with:
     name: ${{ env.BUILD_NAME }}_results
     path: ${{ runner.workspace }}/nmos-testing/results
+
+- name: check node and registry kept running and responding
+  if: env.NMOS_CPP_FAILED == 'true'
+  shell: bash
+  run: |
+    echo "See nodeoutput and registryoutput in the ${{ env.BUILD_NAME }}_results artifact"
+    exit 1

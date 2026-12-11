@@ -97,11 +97,13 @@ if [[ "${config_secure}" == "True" ]]; then
   }],\
   \"dh_param_file\":\"test_data/BCP00301/ca/intermediate/private/dhparam.pem\"\
   "
+  node_url=https://${host}:1080
   registry_url=https://${host}:8088
 else
   secure=false
   echo "Running non-TLS tests"
   host=${host_ip}
+  node_url=http://${host}:1080
   registry_url=http://${host}:8088
 fi
 
@@ -252,7 +254,27 @@ do_run_test IS-04-02 $expected_disabled_IS_04_02 --host "${host}" "${host}" --po
 
 do_run_test IS-09-01 $expected_disabled_IS_09_01 --host "${host}" --port 8088 --version v1.0
 
+# Fail if the Node or Registry has stopped, for example because it crashed, or no longer responds;
+# any HTTP status counts as a response, including 401 when authorization is enabled
+# (--ssl-no-revoke because Schannel on Windows can't check revocation of the test certificates)
+function check_running_and_responding() {
+  if ! kill -0 $2; then
+    echo "::error::$1 not running"
+    return 1
+  fi
+  if ! curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem --ssl-no-revoke -sS --max-time 5 -o /dev/null "$3/x-nmos/"; then
+    echo "::error::$1 not responding"
+    return 1
+  fi
+}
+
+exit_code=0
+check_running_and_responding nmos-cpp-node $NODE_PID "${node_url}" || exit_code=1
+check_running_and_responding nmos-cpp-registry $REGISTRY_PID "${registry_url}" || exit_code=1
+
 # Stop Node and Registry
 kill $NODE_PID || echo "node not running"
 kill $REGISTRY_PID || echo "registry not running"
+
+exit $exit_code
 
