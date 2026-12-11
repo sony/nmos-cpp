@@ -160,8 +160,26 @@ else
   (( expected_disabled_BCP_007_03_01+=14 ))
 fi
 
+# Run the Testing Tool for the whole run, so that its mock services, including the Authorization Server, are always running,
+# and run each test suite through its API
+${run_python} nmos-test.py >> ${results_dir}/testoutput 2>&1 &
+TESTING_PID=$!
+testing_url=http://localhost:`${run_python} -c $'from nmostesting import Config\nprint(Config.PORT_BASE)'`
+curl -s --retry 120 --retry-connrefused --retry-delay 1 -o /dev/null "${testing_url}/api" || echo "::error::Testing Tool not responding"
+config_warm_up_delay=`${run_python} -c $'from nmostesting import Config\nprint(Config.MOCK_SERVICES_WARM_UP_DELAY)'`
+
 "${node_command}" "{\"how_many\":6,\"http_port\":1080 ${common_params} ${node_params}}" > ${results_dir}/nodeoutput 2>&1 &
 NODE_PID=$!
+# give the Node a chance to use the mock services before running any test suite
+sleep ${config_warm_up_delay}
+
+# convert the test suite command line options to the body of an API request,
+# in which "null" is a JSON null, and each port is a number
+function api_request_body() {
+  printf '%s\n' "${@:2}" | jq -ncR --arg suite "$1" 'reduce inputs as $a ({key: null, body: {suite: $suite, selection: "all", output: "json"}};
+    if ($a | startswith("--")) then .key = $a[2:] | .body[.key] = []
+    else .key as $k | .body[$k] += [if $a == "null" then null elif $k == "port" then ($a | tonumber) else $a end] end) | .body'
+}
 
 function do_run_test() {
   suite=$1
@@ -181,7 +199,18 @@ function do_run_test() {
     echo "Using additional options: $suite_options"
   fi
   output_file=${results_dir}/${build_prefix}${suite}.json
-  result=$(${run_python} nmos-test.py suite ${suite} --selection all "$@" --output "${output_file}" $suite_options >> ${results_dir}/testoutput 2>&1; echo $?)
+  if curl -sS --fail-with-body "${testing_url}/api" -H "Content-Type: application/json" -d "$(api_request_body ${suite} "$@" $suite_options)" -o "${output_file}" >> ${results_dir}/testoutput 2>&1; then
+    if grep -q '"state": *"Fail"' "${output_file}"; then
+      result=2
+    elif grep -q '"state": *"Warning"' "${output_file}"; then
+      result=1
+    else
+      result=0
+    fi
+  else
+    cat "${output_file}" >> ${results_dir}/testoutput
+    rm -f "${output_file}"
+  fi
   if [ ! -e ${output_file} ]; then
     echo "No output produced"
     result=2
@@ -241,13 +270,44 @@ do_run_test BCP-008-02-01 $expected_disabled_BCP_008_02_01 --host "${host}" "${h
 # Run Registry tests (leave Node running)
 "${registry_command}" "{\"pri\":0,\"http_port\":8088 ${common_params} ${registry_params}}" > ${results_dir}/registryoutput 2>&1 &
 REGISTRY_PID=$!
-# short delay to give the Registry a chance to start up and the Node a chance to register before running the Registry test suite
-sleep 2
+# wait for the Registry to start up; any HTTP status counts as a response, including 401 when authorization is enabled
+curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem --ssl-no-revoke -s --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "${registry_url}/x-nmos/" || echo "::error::nmos-cpp-registry not responding"
+query_args=()
+if $auth; then
+  # with authorization, Query API requests need an access token from the Testing Tool's mock Authorization Server;
+  # the Registry replies 503 to a token from an issuer it doesn't know yet, while it fetches the issuer's public keys
+  token_endpoint=`${run_python} -c $'from nmostesting.mocks.Auth import PRIMARY_AUTH\nprint(PRIMARY_AUTH.make_metadata()["token_endpoint"])'`
+  echo "Requesting access token from ${token_endpoint}"
+  if token_output=$(curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${token_endpoint}" -d grant_type=client_credentials -d client_id=run_nmos_testing -d scope=query -sS --fail-with-body --ssl-no-revoke --retry 10 --retry-connrefused 2> ${results_dir}/tokenerror); then
+    token=$(echo "${token_output}" | jq -r .access_token)
+    query_args=(-H "Authorization: Bearer ${token}" --retry 5)
+  else
+    cat ${results_dir}/tokenerror
+    echo "${token_output}"
+    echo "::warning::failed to request access token"
+  fi
+fi
 # add a persistent Query WebSocket API subscription before running the Registry test suite
 # (--fail-with-body makes an HTTP error status fail the request too; the output is only shown on failure)
-if ! subscription_output=$(curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/subscriptions" -H "Content-Type: application/json" -d "{\"max_update_rate_ms\": 100, \"resource_path\": \"/nodes\", \"params\": {\"label\": \"host1\"}, \"persist\": true, \"secure\": ${secure}}" -sS --fail-with-body --ssl-no-revoke 2>&1); then
+if ! subscription_output=$(curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/subscriptions" -H "Content-Type: application/json" -d "{\"max_update_rate_ms\": 100, \"resource_path\": \"/nodes\", \"params\": {\"label\": \"host1\"}, \"persist\": true, \"secure\": ${secure}}" "${query_args[@]}" -sS --fail-with-body --ssl-no-revoke 2>&1); then
   echo "${subscription_output}"
   echo "::warning::failed to add subscription"
+fi
+
+exit_code=0
+# wait for the Node to register with the Registry, since some Registry test cases query the Node's resources;
+# receivers are the last resources that the Node registers
+registered=false
+for _ in {1..30}; do
+  if curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/receivers" "${query_args[@]}" -s --fail --max-time 5 --ssl-no-revoke | jq -e 'length > 0' > /dev/null; then
+    registered=true
+    break
+  fi
+  sleep 1
+done
+if ! $registered; then
+  echo "::error::nmos-cpp-node not registered with nmos-cpp-registry"
+  exit_code=1
 fi
 
 do_run_test IS-04-02 $expected_disabled_IS_04_02 --host "${host}" "${host}" --port 8088 8088 --version v1.3 v1.3
@@ -268,13 +328,21 @@ function check_running_and_responding() {
   fi
 }
 
-exit_code=0
 check_running_and_responding nmos-cpp-node $NODE_PID "${node_url}" || exit_code=1
 check_running_and_responding nmos-cpp-registry $REGISTRY_PID "${registry_url}" || exit_code=1
 
 # Stop Node and Registry
 kill $NODE_PID || echo "node not running"
 kill $REGISTRY_PID || echo "registry not running"
+
+# Stop the Testing Tool
+if [[ "${run_python}" == sudo\ * ]]; then
+  # sudo doesn't relay a signal sent from its own process group, so signal the Testing Tool itself
+  sudo pkill -f "^${run_python##* } nmos-test.py\$" || echo "testing tool not running"
+else
+  kill $TESTING_PID || echo "testing tool not running"
+fi
+wait $TESTING_PID || true
 
 exit $exit_code
 
