@@ -815,7 +815,7 @@ jobs:
       if: env.NMOS_CPP_FAILED == 'true'
       shell: bash
       run: |
-        echo "See nodeoutput and registryoutput in the ${{ env.BUILD_NAME }}_results artifact"
+        echo "See the errors from the AMWA test suite step, and nodeoutput and registryoutput in the ${{ env.BUILD_NAME }}_results artifact"
         exit 1
 
   make_badges:
