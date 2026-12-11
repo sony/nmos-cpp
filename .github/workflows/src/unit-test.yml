@@ -5,8 +5,15 @@
 
 - name: expected unit test failures
   if: env.CTEST_EXPECTED_FAILURES != null
-  continue-on-error: true
   run: |
     cd ${{ env.RUNNER_WORKSPACE }}/build/
-    ctest --output-on-failure${{ matrix.vs_generator && ' -C Release' || '' }} ${{ env.CTEST_EXPECTED_FAILURES }}
+    # fail if any expected failure passes, so that it can be run with the other unit tests
+    failed=0
+    for test in ${{ env.CTEST_EXPECTED_FAILURES }}; do
+      if ctest --output-on-failure${{ matrix.vs_generator && ' -C Release' || '' }} -R "${test}"; then
+        echo "::error::${test} didn't fail as expected"
+        failed=1
+      fi
+    done
+    exit $failed
 
