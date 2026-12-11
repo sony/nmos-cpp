@@ -453,7 +453,9 @@ jobs:
 
     - name: setup developer command prompt for Microsoft Visual C++
       if: runner.os == 'Windows'
-      uses: ilammy/msvc-dev-cmd@v1
+      uses: TheMrMilchmann/setup-msvc-dev@v4
+      with:
+        arch: x64
 
     - name: conan cache key
       if: matrix.use_conan == true
