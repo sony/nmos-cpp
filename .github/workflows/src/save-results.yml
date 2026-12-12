@@ -16,7 +16,7 @@
     name: ${{ env.BUILD_NAME }}_results
     path: ${{ runner.workspace }}/nmos-testing/results
 
-- name: check node and registry kept running and responding
+- name: fail if the AMWA test suite step reported errors
   if: env.NMOS_CPP_FAILED == 'true'
   shell: bash
   run: |
