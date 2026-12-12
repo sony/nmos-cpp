@@ -160,12 +160,14 @@ else
   (( expected_disabled_BCP_007_03_01+=14 ))
 fi
 
+exit_code=0
+
 # Run the Testing Tool for the whole run, so that its mock services, including the Authorization Server, are always running,
 # and run each test suite through its API
 ${run_python} nmos-test.py >> ${results_dir}/testoutput 2>&1 &
 TESTING_PID=$!
 testing_url=http://localhost:`${run_python} -c $'from nmostesting import Config\nprint(Config.PORT_BASE)'`
-curl -s --retry 120 --retry-connrefused --retry-delay 1 -o /dev/null "${testing_url}/api" || echo "::error::Testing Tool not responding"
+curl -s --retry 120 --retry-connrefused --retry-delay 1 -o /dev/null "${testing_url}/api" || { echo "::error::Testing Tool not responding"; exit_code=1; }
 config_warm_up_delay=`${run_python} -c $'from nmostesting import Config\nprint(Config.MOCK_SERVICES_WARM_UP_DELAY)'`
 
 "${node_command}" "{\"how_many\":6,\"http_port\":1080 ${common_params} ${node_params}}" > ${results_dir}/nodeoutput 2>&1 &
@@ -276,7 +278,7 @@ fi
 "${registry_command}" "{\"pri\":0,\"http_port\":8088 ${common_params} ${registry_params}}" > ${results_dir}/registryoutput 2>&1 &
 REGISTRY_PID=$!
 # wait for the Registry to start up; any HTTP status counts as a response, including 401 when authorization is enabled
-curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem --ssl-no-revoke -s --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "${registry_url}/x-nmos/" || echo "::error::nmos-cpp-registry not responding"
+curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem --ssl-no-revoke -s --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "${registry_url}/x-nmos/" || { echo "::error::nmos-cpp-registry not responding"; exit_code=1; }
 query_args=()
 if $auth; then
   # with authorization, Query API requests need an access token from the Testing Tool's mock Authorization Server;
@@ -299,7 +301,6 @@ if ! subscription_output=$(curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem
   echo "::warning::failed to add subscription"
 fi
 
-exit_code=0
 # wait for the Node to register with the Registry, since some Registry test cases query the Node's resources;
 # receivers are the last resources that the Node registers
 registered=false
