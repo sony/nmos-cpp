@@ -268,6 +268,11 @@ do_run_test BCP-008-01-01 $expected_disabled_BCP_008_01_01 --host "${host}" "${h
 do_run_test BCP-008-02-01 $expected_disabled_BCP_008_02_01 --host "${host}" "${host}" "${host}" null --port 1080 1080 1081 0 --version v1.3 v1.1 v1.0 v1.0 --urlpath null null x-nmos/ncp/v1.0 null
 
 # Run Registry tests (leave Node running)
+if [[ "${config_dns_sd_mode}" != "multicast" ]]; then
+  # the Testing Tool's DNS server doesn't advertise nmos-cpp-registry, so now that the Node test suites have run,
+  # tell the Node where to find it; the Node uses that address when DNS-SD discovery finds no Registration API
+  curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${node_url}/settings/all" -X PATCH -H "Content-Type: application/json" -d "{\"registry_address\":\"${host}\",\"registration_port\":8088}" -sS --fail-with-body --ssl-no-revoke -o /dev/null || echo "::warning::failed to set the Node's registry_address"
+fi
 "${registry_command}" "{\"pri\":0,\"http_port\":8088 ${common_params} ${registry_params}}" > ${results_dir}/registryoutput 2>&1 &
 REGISTRY_PID=$!
 # wait for the Registry to start up; any HTTP status counts as a response, including 401 when authorization is enabled
