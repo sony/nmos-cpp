@@ -280,6 +280,7 @@ REGISTRY_PID=$!
 # wait for the Registry to start up; any HTTP status counts as a response, including 401 when authorization is enabled
 curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem --ssl-no-revoke -s --retry 30 --retry-connrefused --retry-delay 1 -o /dev/null "${registry_url}/x-nmos/" || { echo "::error::nmos-cpp-registry not responding"; exit_code=1; }
 query_args=()
+token_failed=false
 if $auth; then
   # with authorization, Query API requests need an access token from the Testing Tool's mock Authorization Server;
   # the Registry replies 503 to a token from an issuer it doesn't know yet, while it fetches the issuer's public keys
@@ -291,29 +292,34 @@ if $auth; then
   else
     cat ${results_dir}/tokenerror
     echo "${token_output}"
-    echo "::warning::failed to request access token"
+    echo "::error::failed to request access token"
+    exit_code=1
+    token_failed=true
   fi
 fi
-# add a persistent Query WebSocket API subscription before running the Registry test suite
-# (--fail-with-body makes an HTTP error status fail the request too; the output is only shown on failure)
-if ! subscription_output=$(curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/subscriptions" -H "Content-Type: application/json" -d "{\"max_update_rate_ms\": 100, \"resource_path\": \"/nodes\", \"params\": {\"label\": \"host1\"}, \"persist\": true, \"secure\": ${secure}}" "${query_args[@]}" -sS --fail-with-body --ssl-no-revoke 2>&1); then
-  echo "${subscription_output}"
-  echo "::warning::failed to add subscription"
-fi
+# without an access token, the Registry would reject every request, so skip the subscription and the wait for the Node
+if ! $token_failed; then
+  # add a persistent Query WebSocket API subscription before running the Registry test suite
+  # (--fail-with-body makes an HTTP error status fail the request too; the output is only shown on failure)
+  if ! subscription_output=$(curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/subscriptions" -H "Content-Type: application/json" -d "{\"max_update_rate_ms\": 100, \"resource_path\": \"/nodes\", \"params\": {\"label\": \"host1\"}, \"persist\": true, \"secure\": ${secure}}" "${query_args[@]}" -sS --fail-with-body --ssl-no-revoke 2>&1); then
+    echo "${subscription_output}"
+    echo "::warning::failed to add subscription"
+  fi
 
-# wait for the Node to register with the Registry, since some Registry test cases query the Node's resources;
-# receivers are the last resources that the Node registers
-registered=false
-for _ in {1..30}; do
-  if curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/receivers" "${query_args[@]}" -s --fail --max-time 5 --ssl-no-revoke | jq -e 'length > 0' > /dev/null; then
-    registered=true
-    break
+  # wait for the Node to register with the Registry, since some Registry test cases query the Node's resources;
+  # receivers are the last resources that the Node registers
+  registered=false
+  for _ in {1..30}; do
+    if curl --cacert test_data/BCP00301/ca/certs/ca.cert.pem "${registry_url}/x-nmos/query/v1.3/receivers" "${query_args[@]}" -s --fail --max-time 5 --ssl-no-revoke | jq -e 'length > 0' > /dev/null; then
+      registered=true
+      break
+    fi
+    sleep 1
+  done
+  if ! $registered; then
+    echo "::error::nmos-cpp-node not registered with nmos-cpp-registry"
+    exit_code=1
   fi
-  sleep 1
-done
-if ! $registered; then
-  echo "::error::nmos-cpp-node not registered with nmos-cpp-registry"
-  exit_code=1
 fi
 
 do_run_test IS-04-02 $expected_disabled_IS_04_02 --host "${host}" "${host}" --port 8088 8088 --version v1.3 v1.3
