@@ -67,6 +67,11 @@ By default nmos-cpp uses [Conan](https://conan.io) to download most of its depen
 
 Now follow the [Getting Started](Getting-Started.md) instructions directly. Conan is used to download the rest of the dependencies.
 
+The [conanfile.py](../Development/conanfile.py) lists the versions of these dependencies that are tested in CI.
+Each CI job that uses Conan prints the `conan.lock` for its resolved dependencies in the log of its "dump conan lockfile" step.
+The conanfile is only used to download the dependencies when building nmos-cpp itself; it is not a Conan package recipe.
+Other projects use the [nmos-cpp Conan package](https://conan.io/center/recipes/nmos-cpp) from Conan Center Index, whose recipe may require different versions.
+
 If you prefer not to use Conan, you must install Boost, WebSocket++, OpenSSL and C++ REST SDK as detailed below.
 
 ### Boost C++ Libraries
