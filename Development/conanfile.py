@@ -15,5 +15,4 @@ class NmosCppConan(ConanFile):
         self.requires("openssl/3.5.9")
         self.requires("json-schema-validator/2.4.1")
         self.requires("nlohmann_json/3.12.0")
-        self.requires("zlib/1.3.2")
         self.requires("jwt-cpp/0.7.3")
