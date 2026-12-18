@@ -210,7 +210,7 @@ namespace nmos
             return{ _XPLATSTR("https://github.com/AMWA-TV/is-14/raw/") + tag + _XPLATSTR("/APIs/schemas/") + ref };
         }
 
-        // See https://github.com/AMWA-TV/is-14/tree/v1.0-dev/APIs/schemas/
+        // See https://github.com/AMWA-TV/is-14/tree/v1.0.x/APIs/schemas/
         namespace v1_0
         {
             using namespace nmos::is14_schemas::v1_0_x;
