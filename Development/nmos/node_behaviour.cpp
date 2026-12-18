@@ -300,7 +300,7 @@ namespace nmos
                     }
                 }
 
-                if (!registration_services.empty()) slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Using the Registration API(s):" << slog::log_manip([&](slog::log_statement& s)
+                if (!registration_services.empty()) slog::log<slog::severities::info>(gate, SLOG_FLF) << "Using the Registration API(s):" << slog::log_manip([&](slog::log_statement& s)
                 {
                     for (auto& registration_service : registration_services)
                     {
