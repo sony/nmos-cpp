@@ -12,7 +12,7 @@ class NmosCppConan(ConanFile):
         self.requires("boost/1.91.0")
         self.requires("cpprestsdk/2.10.21+cpprest-lts")
         self.requires("websocketpp/0.8.4+cpprest-lts")
-        self.requires("openssl/[~3.5]")
+        self.requires("openssl/3.5.10")
         self.requires("json-schema-validator/2.4.1")
         self.requires("nlohmann_json/3.12.0")
         self.requires("jwt-cpp/0.7.3")
