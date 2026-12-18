@@ -343,6 +343,9 @@ function check_running_and_responding() {
 check_running_and_responding nmos-cpp-node $NODE_PID "${node_url}" || exit_code=1
 check_running_and_responding nmos-cpp-registry $REGISTRY_PID "${registry_url}" || exit_code=1
 
+# Fail if the Testing Tool has stopped, for example because it crashed, or no longer responds
+curl -sS --max-time 5 -o /dev/null "${testing_url}/api" || { echo "::error::Testing Tool not responding"; exit_code=1; }
+
 # Stop Node and Registry
 kill $NODE_PID || echo "node not running"
 kill $REGISTRY_PID || echo "registry not running"
