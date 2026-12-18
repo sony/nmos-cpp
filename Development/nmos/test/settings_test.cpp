@@ -128,6 +128,15 @@ BST_TEST_CASE(testValidateNodeSettingsRangeErrors)
         BST_CHECK_THROW(nmos::validate_node_settings(bad), web::json::json_exception);
     }
     {
+        const auto ok = value_of({ { U("dns_sd_unicast_timeout"), 5 } });
+        BST_CHECK_NO_THROW(nmos::validate_node_settings(ok));
+        for (const auto& value : { web::json::value(0), web::json::value(-1), web::json::value::string(U("5")) })
+        {
+            const auto bad = value_of({ { U("dns_sd_unicast_timeout"), value } });
+            BST_CHECK_THROW(nmos::validate_node_settings(bad), web::json::json_exception);
+        }
+    }
+    {
         const auto bad = value_of({ { U("discovery_backoff_factor"), 0.5 } });
         BST_CHECK_THROW(nmos::validate_node_settings(bad), web::json::json_exception);
     }

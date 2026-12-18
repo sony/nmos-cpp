@@ -1,6 +1,7 @@
 #ifndef NMOS_MDNS_H
 #define NMOS_MDNS_H
 
+#include <chrono>
 #include <list>
 #include "cpprest/base_uri.h"
 #include "mdns/core.h" // for mdns::structured_txt_records
@@ -173,6 +174,18 @@ namespace nmos
         {
             return resolve_service(discovery, service, browse_domain, api_ver, api_proto, api_auth, randomize, std::chrono::duration_cast<std::chrono::steady_clock::duration>(timeout), token);
         }
+
+        // the time limits for a search for a service (API) based on settings, for each kind of browse
+        struct discovery_timeouts
+        {
+            std::chrono::steady_clock::duration unicast;
+            std::chrono::steady_clock::duration mdns;
+        };
+
+        // get the time limits for a search from the specified settings
+        //  - with a token that cannot be cancelled: dns_sd_unicast_timeout for unicast DNS, and one second for mDNS
+        //  - with a cancelable token              : discovery_backoff_max for both, for a search in the background
+        discovery_timeouts get_discovery_timeouts(const nmos::settings& settings, const pplx::cancellation_token& token = pplx::cancellation_token::none());
 
         // Helper function for resolving instances of the specified service (API) based on the specified settings,
         // returning a list of base URIs (with the API version path appended), highest version and highest priority

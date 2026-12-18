@@ -1,8 +1,13 @@
 // The first "test" is of course whether the header compiles standalone
 #include "nmos/mdns.h"
 
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #include "bst/test/test.h"
 #include "cpprest/basic_utils.h"
+#include "mdns/service_discovery_impl.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 BST_TEST_CASE(testServiceNameFormat)
@@ -210,4 +215,306 @@ BST_TEST_CASE(testServiceNameTruncationExample)
     // ...e4y8q.example.com produces the same hash suffix with this std::hash implementation
     // but anything could happen on another platform...
 #endif
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+// DNS-SD browsing based on settings, using a fake implementation, so without a network or a DNS-SD daemon
+namespace
+{
+    const std::string unicast_domain{ "example.com" };
+    const std::string mdns_domain{ "local." };
+
+    // a search for a Registration API also browses for this service type, specified by IS-04 v1.3
+    const nmos::service_type register_service_type{ "_nmos-register._tcp" };
+
+    struct fake_service
+    {
+        std::string domain;
+        std::string type;
+        std::string ip_address;
+        nmos::service_priority pri;
+        // how long after the start of the browse the reply comes; it's only compared with the timeout, to keep the tests quick
+        std::chrono::milliseconds delay;
+    };
+
+    struct browse_record
+    {
+        std::string type;
+        std::string domain;
+        std::chrono::steady_clock::duration timeout;
+    };
+
+    struct fake_discovery_state
+    {
+        // configuration
+        std::vector<fake_service> services;
+        // when true, a browse really does wait, for its timeout or to be cancelled
+        bool never_answers = false;
+        // how long a browse takes to end once it has been cancelled
+        std::chrono::milliseconds cancel_delay{ 0 };
+
+        std::mutex mutex;
+        std::condition_variable condition;
+        std::vector<browse_record> browses;
+        int browses_in_progress = 0;
+
+        std::vector<browse_record> get_browses()
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return browses;
+        }
+
+        int get_browses_in_progress()
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return browses_in_progress;
+        }
+
+        // wait for the specified number of browses to have been started
+        bool wait_browses(size_t count)
+        {
+            std::unique_lock<std::mutex> lock(mutex);
+            return condition.wait_for(lock, std::chrono::seconds(20), [&] { return count <= browses.size(); });
+        }
+    };
+
+    class fake_service_discovery_impl : public mdns::details::service_discovery_impl
+    {
+    public:
+        explicit fake_service_discovery_impl(std::shared_ptr<fake_discovery_state> state) : state(state) {}
+
+        pplx::task<bool> browse(const mdns::browse_handler& handler, const std::string& type, const std::string& domain, std::uint32_t interface_id, const std::chrono::steady_clock::duration& timeout, const pplx::cancellation_token& token) override
+        {
+            auto state = this->state;
+            {
+                std::lock_guard<std::mutex> lock(state->mutex);
+                state->browses.push_back({ type, domain, timeout });
+                ++state->browses_in_progress;
+                state->condition.notify_all();
+            }
+
+            // no token is specified for the task itself so that it always runs
+            return pplx::create_task([=]
+            {
+                bool had_enough = false;
+                if (state->never_answers)
+                {
+                    pplx::cancellation_token_registration registration;
+                    if (token.is_cancelable()) registration = token.register_callback([state]
+                    {
+                        std::lock_guard<std::mutex> lock(state->mutex);
+                        state->condition.notify_all();
+                    });
+                    {
+                        std::unique_lock<std::mutex> lock(state->mutex);
+                        state->condition.wait_for(lock, timeout, [&] { return token.is_canceled(); });
+                    }
+                    if (token.is_cancelable()) token.deregister_callback(registration);
+                    if (token.is_canceled()) std::this_thread::sleep_for(state->cancel_delay);
+                }
+                else
+                {
+                    for (const auto& service : state->services)
+                    {
+                        if (service.type != type || service.domain != domain || service.delay > timeout) continue;
+                        had_enough = handler({ service.ip_address, type, domain });
+                    }
+                }
+                {
+                    std::lock_guard<std::mutex> lock(state->mutex);
+                    --state->browses_in_progress;
+                }
+                if (token.is_canceled()) pplx::cancel_current_task();
+                return had_enough;
+            });
+        }
+
+        pplx::task<bool> resolve(const mdns::resolve_handler& handler, const std::string& name, const std::string& type, const std::string& domain, std::uint32_t interface_id, const std::chrono::steady_clock::duration& timeout, const pplx::cancellation_token& token) override
+        {
+            for (const auto& service : state->services)
+            {
+                if (service.type != type || service.domain != domain || service.ip_address != name) continue;
+
+                // both service types for a Registration API have the same records
+                const auto records_type = register_service_type == type ? nmos::service_types::registration : type;
+                mdns::resolve_result resolved{ "host.", 80, mdns::make_txt_records(nmos::make_txt_records(records_type, service.pri)) };
+                resolved.ip_addresses.push_back(service.ip_address);
+                return pplx::task_from_result(handler(resolved));
+            }
+            return pplx::task_from_result(false);
+        }
+
+        pplx::task<bool> getaddrinfo(const mdns::address_handler& handler, const std::string& host_name, std::uint32_t interface_id, const std::chrono::steady_clock::duration& timeout, const pplx::cancellation_token& token) override
+        {
+            return pplx::task_from_result(false);
+        }
+
+    private:
+        std::shared_ptr<fake_discovery_state> state;
+    };
+
+    mdns::service_discovery make_fake_discovery(std::shared_ptr<fake_discovery_state> state)
+    {
+        return mdns::service_discovery(std::unique_ptr<mdns::details::service_discovery_impl>(new fake_service_discovery_impl(state)));
+    }
+
+    nmos::settings make_discovery_settings(int browse_mode = 0, const std::string& domain = unicast_domain)
+    {
+        return web::json::value_of({
+            { nmos::fields::domain, utility::s2us(domain) },
+            { nmos::fields::dns_sd_browse_mode, browse_mode }
+        });
+    }
+
+    // the timeout is calculated from an absolute time so it's a little less than specified, or more than a little on a slow machine
+    bool is_timeout(const std::chrono::steady_clock::duration& timeout, int seconds)
+    {
+        return timeout <= std::chrono::seconds(seconds) && timeout > std::chrono::seconds(seconds) - std::chrono::milliseconds(750);
+    }
+
+    // check that the browses were in the specified domains, in order, with the specified timeouts (in seconds)
+    // a search for a Registration API browses for two service types at once
+    void check_browses(const std::vector<browse_record>& browses, const nmos::service_type& service, const std::vector<std::pair<std::string, int>>& expected)
+    {
+        const size_t types = nmos::service_types::registration == service ? 2 : 1;
+        BST_REQUIRE_EQUAL(types * expected.size(), browses.size());
+        for (size_t i = 0; i < browses.size(); ++i)
+        {
+            BST_CHECK_EQUAL(expected[i / types].first, browses[i].domain);
+            BST_CHECK(is_timeout(browses[i].timeout, expected[i / types].second));
+        }
+    }
+
+    std::vector<utility::string_t> get_hosts(const std::list<web::uri>& uris)
+    {
+        std::vector<utility::string_t> hosts;
+        for (const auto& uri : uris) hosts.push_back(uri.host());
+        return hosts;
+    }
+
+    const std::vector<nmos::service_type> discovered_service_types{ nmos::service_types::registration, nmos::service_types::system, nmos::service_types::authorization };
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testResolveServiceDefaultTimeouts)
+{
+    for (const auto& service : discovered_service_types)
+    {
+        auto state = std::make_shared<fake_discovery_state>();
+        auto discovery = make_fake_discovery(state);
+
+        BST_CHECK(nmos::experimental::resolve_service(discovery, service, make_discovery_settings()).get().empty());
+        check_browses(state->get_browses(), service, { { unicast_domain, 1 }, { mdns_domain, 1 } });
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testResolveServiceUnicastTimeout)
+{
+    auto settings = make_discovery_settings();
+    settings[nmos::fields::dns_sd_unicast_timeout] = 5;
+
+    for (const auto& service : discovered_service_types)
+    {
+        auto state = std::make_shared<fake_discovery_state>();
+        auto discovery = make_fake_discovery(state);
+
+        BST_CHECK(nmos::experimental::resolve_service(discovery, service, settings).get().empty());
+        check_browses(state->get_browses(), service, { { unicast_domain, 5 }, { mdns_domain, 1 } });
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testResolveServiceLateUnicastReply)
+{
+    const auto service = nmos::service_types::registration;
+
+    auto state = std::make_shared<fake_discovery_state>();
+    state->services = {
+        { unicast_domain, register_service_type, "192.0.2.1", 10, std::chrono::milliseconds(2500) },
+        { mdns_domain, register_service_type, "192.0.2.2", 0, std::chrono::milliseconds(0) }
+    };
+    auto discovery = make_fake_discovery(state);
+
+    // with the default, the reply is too late
+    auto settings = make_discovery_settings();
+    BST_CHECK(std::vector<utility::string_t>{ U("192.0.2.2") } == get_hosts(nmos::experimental::resolve_service(discovery, service, settings).get()));
+    check_browses(state->get_browses(), service, { { unicast_domain, 1 }, { mdns_domain, 1 } });
+
+    state->browses.clear();
+
+    // with a longer timeout, it isn't, and mDNS is never used
+    settings[nmos::fields::dns_sd_unicast_timeout] = 5;
+    BST_CHECK(std::vector<utility::string_t>{ U("192.0.2.1") } == get_hosts(nmos::experimental::resolve_service(discovery, service, settings).get()));
+    check_browses(state->get_browses(), service, { { unicast_domain, 5 } });
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testResolveServiceFallback)
+{
+    const auto service = nmos::service_types::registration;
+
+    auto state = std::make_shared<fake_discovery_state>();
+    state->services = { { mdns_domain, register_service_type, "192.0.2.2", 0, std::chrono::milliseconds(0) } };
+    auto discovery = make_fake_discovery(state);
+
+    BST_CHECK(std::vector<utility::string_t>{ U("192.0.2.2") } == get_hosts(nmos::experimental::resolve_service(discovery, service, make_discovery_settings()).get()));
+    check_browses(state->get_browses(), service, { { unicast_domain, 1 }, { mdns_domain, 1 } });
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testResolveServiceBrowseModes)
+{
+    const auto service = nmos::service_types::registration;
+
+    const auto get_browses = [&](nmos::settings settings)
+    {
+        settings[nmos::fields::dns_sd_unicast_timeout] = 5;
+        auto state = std::make_shared<fake_discovery_state>();
+        auto discovery = make_fake_discovery(state);
+        BST_CHECK(nmos::experimental::resolve_service(discovery, service, settings).get().empty());
+        return state->get_browses();
+    };
+
+    // unicast only
+    check_browses(get_browses(make_discovery_settings(1)), service, { { unicast_domain, 5 } });
+    // mDNS only
+    check_browses(get_browses(make_discovery_settings(2)), service, { { mdns_domain, 1 } });
+    // with this domain, the browse is mDNS whatever the mode
+    for (int mode : { 0, 1, 2 })
+    {
+        check_browses(get_browses(make_discovery_settings(mode, mdns_domain)), service, { { mdns_domain, 1 } });
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testResolveServiceCancelableToken)
+{
+    const auto service = nmos::service_types::registration;
+
+    auto settings = make_discovery_settings();
+    settings[nmos::fields::dns_sd_unicast_timeout] = 5;
+    settings[nmos::fields::discovery_backoff_max] = 20;
+
+    auto state = std::make_shared<fake_discovery_state>();
+    auto discovery = make_fake_discovery(state);
+
+    pplx::cancellation_token_source source;
+    BST_CHECK(nmos::experimental::resolve_service(discovery, service, settings, source.get_token()).get().empty());
+    check_browses(state->get_browses(), service, { { unicast_domain, 20 }, { mdns_domain, 20 } });
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testResolveServicePriorities)
+{
+    auto state = std::make_shared<fake_discovery_state>();
+    state->services = {
+        { unicast_domain, register_service_type, "192.0.2.3", 30, std::chrono::milliseconds(0) },
+        { unicast_domain, register_service_type, "192.0.2.1", 10, std::chrono::milliseconds(0) },
+        { unicast_domain, register_service_type, "192.0.2.2", 20, std::chrono::milliseconds(0) }
+    };
+    auto discovery = make_fake_discovery(state);
+
+    const std::vector<utility::string_t> expected{ U("192.0.2.1"), U("192.0.2.2"), U("192.0.2.3") };
+    BST_CHECK(expected == get_hosts(nmos::experimental::resolve_service(discovery, nmos::service_types::registration, make_discovery_settings()).get()));
 }
