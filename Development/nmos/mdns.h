@@ -194,6 +194,9 @@ namespace nmos
         // (delegates to resolve_service_, which carries the dual-discovery logic).
         pplx::task<std::list<web::uri>> resolve_service(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const pplx::cancellation_token& token = pplx::cancellation_token::none());
 
+        // Same as the overload above, but with the specified time limits, whether or not the token is cancelable
+        pplx::task<std::list<web::uri>> resolve_service(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const discovery_timeouts& timeouts, const pplx::cancellation_token& token = pplx::cancellation_token::none());
+
         typedef std::pair<api_version, service_priority> api_ver_pri;
         typedef std::pair<api_ver_pri, web::uri> resolved_service;
 
@@ -218,6 +221,9 @@ namespace nmos
         //  - unicast       : unicast DNS only
         //  - mdns          : mDNS only
         pplx::task<std::list<resolved_service>> resolve_service_(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const pplx::cancellation_token& token = pplx::cancellation_token::none());
+
+        // Same as the overload above, but with the specified time limits, whether or not the token is cancelable
+        pplx::task<std::list<resolved_service>> resolve_service_(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const discovery_timeouts& timeouts, const pplx::cancellation_token& token = pplx::cancellation_token::none());
     }
 }
 

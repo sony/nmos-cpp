@@ -1,13 +1,22 @@
 // The first "test" is of course whether the header compiles standalone
 #include "nmos/mdns.h"
 
+#include <algorithm>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <mutex>
 #include <thread>
 #include "bst/test/test.h"
 #include "cpprest/basic_utils.h"
+#include "mdns/service_advertiser_impl.h"
 #include "mdns/service_discovery_impl.h"
+#include "nmos/authorization_behaviour.h"
+#include "nmos/authorization_state.h"
+#include "nmos/model.h"
+#include "nmos/node_behaviour.h"
+#include "nmos/node_system_behaviour.h"
+#include "nmos/slog.h"
 
 ////////////////////////////////////////////////////////////////////////////////////////////
 BST_TEST_CASE(testServiceNameFormat)
@@ -353,6 +362,36 @@ namespace
         std::shared_ptr<fake_discovery_state> state;
     };
 
+    class fake_service_advertiser_impl : public mdns::details::service_advertiser_impl
+    {
+    public:
+        pplx::task<void> open() override { return pplx::task_from_result(); }
+        pplx::task<void> close() override { return pplx::task_from_result(); }
+        pplx::task<bool> register_address(const std::string&, const std::string&, const std::string&, std::uint32_t) override { return pplx::task_from_result(true); }
+        pplx::task<bool> register_service(const std::string&, const std::string&, std::uint16_t, const std::string&, const std::string&, const mdns::txt_records&) override { return pplx::task_from_result(true); }
+        pplx::task<bool> update_record(const std::string&, const std::string&, const std::string&, const mdns::txt_records&) override { return pplx::task_from_result(true); }
+    };
+
+    class discovery_test_gate : public slog::base_gate
+    {
+    public:
+        bool pertinent(slog::severity level) const override { return true; }
+        void log(const slog::log_message& message) const override
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            messages.push_back(message.str());
+        }
+        bool has_message(const std::string& str) const
+        {
+            std::lock_guard<std::mutex> lock(mutex);
+            return messages.end() != std::find_if(messages.begin(), messages.end(), [&](const std::string& message) { return std::string::npos != message.find(str); });
+        }
+
+    private:
+        mutable std::mutex mutex;
+        mutable std::vector<std::string> messages;
+    };
+
     mdns::service_discovery make_fake_discovery(std::shared_ptr<fake_discovery_state> state)
     {
         return mdns::service_discovery(std::unique_ptr<mdns::details::service_discovery_impl>(new fake_service_discovery_impl(state)));
@@ -502,6 +541,13 @@ BST_TEST_CASE(testResolveServiceCancelableToken)
     pplx::cancellation_token_source source;
     BST_CHECK(nmos::experimental::resolve_service(discovery, service, settings, source.get_token()).get().empty());
     check_browses(state->get_browses(), service, { { unicast_domain, 20 }, { mdns_domain, 20 } });
+
+    state->browses.clear();
+
+    // explicit timeouts are used even with a cancelable token
+    const nmos::experimental::discovery_timeouts timeouts{ std::chrono::seconds(7), std::chrono::seconds(3) };
+    BST_CHECK(nmos::experimental::resolve_service(discovery, service, settings, timeouts, source.get_token()).get().empty());
+    check_browses(state->get_browses(), service, { { unicast_domain, 7 }, { mdns_domain, 3 } });
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////
@@ -517,4 +563,109 @@ BST_TEST_CASE(testResolveServicePriorities)
 
     const std::vector<utility::string_t> expected{ U("192.0.2.1"), U("192.0.2.2"), U("192.0.2.3") };
     BST_CHECK(expected == get_hosts(nmos::experimental::resolve_service(discovery, nmos::service_types::registration, make_discovery_settings()).get()));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+namespace
+{
+    typedef std::function<void(nmos::model& model, mdns::service_discovery& discovery, slog::base_gate& gate)> discovery_thread;
+
+    const discovery_thread node_behaviour = [](nmos::model& model, mdns::service_discovery& discovery, slog::base_gate& gate)
+    {
+        mdns::service_advertiser advertiser(std::unique_ptr<mdns::details::service_advertiser_impl>(new fake_service_advertiser_impl));
+        nmos::node_behaviour_thread(model, {}, advertiser, discovery, gate);
+    };
+
+    const discovery_thread node_system_behaviour = [](nmos::model& model, mdns::service_discovery& discovery, slog::base_gate& gate)
+    {
+        nmos::node_system_behaviour_thread(model, {}, {}, discovery, gate);
+    };
+
+    const discovery_thread authorization_behaviour = [](nmos::model& model, mdns::service_discovery& discovery, slog::base_gate& gate)
+    {
+        nmos::experimental::authorization_state authorization_state;
+        nmos::experimental::authorization_behaviour_thread(model, authorization_state, {}, {}, {}, {}, {}, discovery, gate);
+    };
+
+    // shut down during a first search that never answers
+    void check_shutdown_during_search(const discovery_thread& behaviour, const nmos::service_type& service)
+    {
+        auto state = std::make_shared<fake_discovery_state>();
+        state->never_answers = true;
+        state->cancel_delay = std::chrono::milliseconds(100);
+
+        discovery_test_gate gate;
+        nmos::model model;
+        model.settings = make_discovery_settings();
+        model.settings[nmos::fields::dns_sd_unicast_timeout] = 10;
+
+        // once the thread has finished, the DNS-SD implementation may be destroyed, so no browse may still be in progress
+        int browses_in_progress = -1;
+        std::thread thread([&]
+        {
+            auto discovery = make_fake_discovery(state);
+            behaviour(model, discovery, gate);
+            browses_in_progress = state->get_browses_in_progress();
+        });
+
+        const bool started = state->wait_browses(nmos::service_types::registration == service ? 2 : 1);
+
+        const auto start = std::chrono::steady_clock::now();
+        model.controlled_shutdown();
+        thread.join();
+        const auto elapsed = std::chrono::steady_clock::now() - start;
+
+        BST_REQUIRE(started);
+        // usually, not much more than the 100 ms the browse takes to end
+        BST_CHECK(elapsed < std::chrono::milliseconds(900));
+        BST_CHECK_EQUAL(0, browses_in_progress);
+        check_browses(state->get_browses(), service, { { unicast_domain, 10 } });
+        BST_CHECK(!gate.has_message("Did not discover"));
+    }
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testShutdownDuringRegistrationDiscovery)
+{
+    check_shutdown_during_search(node_behaviour, nmos::service_types::registration);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testShutdownDuringSystemDiscovery)
+{
+    check_shutdown_during_search(node_system_behaviour, nmos::service_types::system);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testShutdownDuringAuthorizationDiscovery)
+{
+    check_shutdown_during_search(authorization_behaviour, nmos::service_types::authorization);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testFirstAndBackgroundDiscoveryTimeouts)
+{
+    auto state = std::make_shared<fake_discovery_state>();
+
+    discovery_test_gate gate;
+    nmos::model model;
+    model.settings = make_discovery_settings();
+    model.settings[nmos::fields::dns_sd_unicast_timeout] = 5;
+
+    std::thread thread([&]
+    {
+        auto discovery = make_fake_discovery(state);
+        node_system_behaviour(model, discovery, gate);
+    });
+
+    const bool started = state->wait_browses(4);
+    model.controlled_shutdown();
+    thread.join();
+
+    BST_REQUIRE(started);
+    auto browses = state->get_browses();
+    browses.resize(4);
+    // the first search, then the search in the background
+    check_browses(browses, nmos::service_types::system, { { unicast_domain, 5 }, { mdns_domain, 1 }, { unicast_domain, 30 }, { mdns_domain, 30 } });
+    BST_CHECK(gate.has_message("Did not discover"));
 }
