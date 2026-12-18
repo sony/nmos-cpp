@@ -174,7 +174,7 @@ namespace nmos
             return{ _XPLATSTR("https://github.com/AMWA-TV/is-12/raw/") + tag + _XPLATSTR("/APIs/schemas/") + ref };
         }
 
-        // See https://github.com/AMWA-TV/is-12/tree/v1.0-dev/APIs/schemas/
+        // See https://github.com/AMWA-TV/is-12/tree/v1.0.x/APIs/schemas/
         namespace v1_0
         {
             using namespace nmos::is12_schemas::v1_0_x;
@@ -193,11 +193,11 @@ namespace nmos
             return{ _XPLATSTR("https://github.com/AMWA-TV/is-13/raw/") + tag + _XPLATSTR("/APIs/schemas/") + ref };
         }
 
-        // See https://github.com/AMWA-TV/is-13/blob/v1.0-dev/APIs/schemas/
+        // See https://github.com/AMWA-TV/is-13/blob/v1.0.x/APIs/schemas/
         namespace v1_0
         {
-            using namespace nmos::is13_schemas::v1_0_dev;
-            const utility::string_t tag(_XPLATSTR("v1.0-dev"));
+            using namespace nmos::is13_schemas::v1_0_x;
+            const utility::string_t tag(_XPLATSTR("v1.0.x"));
 
             const web::uri annotationapi_resource_core_patch_request_uri = make_schema_uri(tag, _XPLATSTR("resource_core_patch.json"));
         }
@@ -210,7 +210,7 @@ namespace nmos
             return{ _XPLATSTR("https://github.com/AMWA-TV/is-14/raw/") + tag + _XPLATSTR("/APIs/schemas/") + ref };
         }
 
-        // See https://github.com/AMWA-TV/is-14/tree/v1.0-dev/APIs/schemas/
+        // See https://github.com/AMWA-TV/is-14/tree/v1.0.x/APIs/schemas/
         namespace v1_0
         {
             using namespace nmos::is14_schemas::v1_0_x;
