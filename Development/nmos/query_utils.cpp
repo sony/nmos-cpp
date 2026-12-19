@@ -6,6 +6,7 @@
 #include <boost/algorithm/string/split.hpp>
 #include <boost/range/adaptor/reversed.hpp>
 #include <boost/range/adaptor/transformed.hpp>
+#include "bst/optional.h"
 #include "cpprest/basic_utils.h"
 #include "nmos/api_downgrade.h"
 #include "nmos/api_utils.h" // for nmos::resourceType_from_type
@@ -156,6 +157,40 @@ namespace nmos
         {
             T result{ default_value }; std::istringstream is(utility::us2s(value)); is >> result; return result;
         }
+
+        // a rational is a string in a query, or a rational object in a resource
+        static inline bst::optional<nmos::rational> parse_rational_value(const web::json::value& value)
+        {
+            try
+            {
+                return value.is_string() ? istringstreamed<nmos::rational>(value.as_string()) : parse_rational(value);
+            }
+            catch (const web::json::json_exception&)
+            {
+                return bst::nullopt;
+            }
+            catch (const boost::bad_rational&)
+            {
+                return bst::nullopt;
+            }
+        }
+
+        // a sampling is a string in a query, or a components array in a resource
+        static inline bst::optional<sdp::sampling> parse_sampling_value(const web::json::value& value)
+        {
+            try
+            {
+                return value.is_string() ? sdp::sampling{ value.as_string() } : make_sampling(value.as_array());
+            }
+            catch (const web::json::json_exception&)
+            {
+                return bst::nullopt;
+            }
+            catch (const std::logic_error&) // i.e. nmos::details::sdp_creation_error, for components that do not correspond to a sampling
+            {
+                return bst::nullopt;
+            }
+        }
     }
 
     // Extend RQL with some NMOS-specific types
@@ -178,23 +213,27 @@ namespace nmos
             auto& rvalue = rql::is_typed_value(rhs) ? rhs.at(U("value")) : rhs;
             if (U("api_version") == rtype)
             {
+                if (!lvalue.is_string() || !rvalue.is_string()) return rql::value_indeterminate;
                 return parse_api_version(lvalue.as_string()) == parse_api_version(rvalue.as_string()) ? rql::value_true : rql::value_false;
             }
             else if (U("version") == rtype)
             {
+                if (!lvalue.is_string() || !rvalue.is_string()) return rql::value_indeterminate;
                 return parse_version(lvalue.as_string()) == parse_version(rvalue.as_string()) ? rql::value_true : rql::value_false;
             }
             else if (U("rational") == rtype)
             {
-                const auto lrat = lvalue.is_string() ? details::istringstreamed<nmos::rational>(lvalue.as_string()) : parse_rational(lvalue);
-                const auto rrat = rvalue.is_string() ? details::istringstreamed<nmos::rational>(rvalue.as_string()) : parse_rational(rvalue);
-                return lrat == rrat ? rql::value_true : rql::value_false;
+                const auto lrat = details::parse_rational_value(lvalue);
+                const auto rrat = details::parse_rational_value(rvalue);
+                if (!lrat || !rrat) return rql::value_indeterminate;
+                return *lrat == *rrat ? rql::value_true : rql::value_false;
             }
             else if (U("sampling") == rtype)
             {
-                const auto lsam = lvalue.is_string() ? lvalue.as_string() : details::make_sampling(lvalue.as_array()).name;
-                const auto rsam = rvalue.is_string() ? rvalue.as_string() : details::make_sampling(rvalue.as_array()).name;
-                return lsam == rsam ? rql::value_true : rql::value_false;
+                const auto lsam = details::parse_sampling_value(lvalue);
+                const auto rsam = details::parse_sampling_value(rvalue);
+                if (!lsam || !rsam) return rql::value_indeterminate;
+                return *lsam == *rsam ? rql::value_true : rql::value_false;
             }
         }
 
@@ -219,17 +258,20 @@ namespace nmos
             auto& rvalue = rql::is_typed_value(rhs) ? rhs.at(U("value")) : rhs;
             if (U("api_version") == rtype)
             {
+                if (!lvalue.is_string() || !rvalue.is_string()) return rql::value_indeterminate;
                 return parse_api_version(lvalue.as_string()) < parse_api_version(rvalue.as_string()) ? rql::value_true : rql::value_false;
             }
             else if (U("version") == rtype)
             {
+                if (!lvalue.is_string() || !rvalue.is_string()) return rql::value_indeterminate;
                 return parse_version(lvalue.as_string()) < parse_version(rvalue.as_string()) ? rql::value_true : rql::value_false;
             }
             else if (U("rational") == rtype)
             {
-                const auto lrat = lvalue.is_string() ? details::istringstreamed<nmos::rational>(lvalue.as_string()) : parse_rational(lvalue);
-                const auto rrat = rvalue.is_string() ? details::istringstreamed<nmos::rational>(rvalue.as_string()) : parse_rational(rvalue);
-                return lrat < rrat ? rql::value_true : rql::value_false;
+                const auto lrat = details::parse_rational_value(lvalue);
+                const auto rrat = details::parse_rational_value(rvalue);
+                if (!lrat || !rrat) return rql::value_indeterminate;
+                return *lrat < *rrat ? rql::value_true : rql::value_false;
             }
         }
 
