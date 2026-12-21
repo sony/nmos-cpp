@@ -149,6 +149,7 @@ The implementation is designed to be extended. Development is ongoing, following
 
 Recent activity on the project (newest first):
 
+- Updated to C++ REST SDK 2.10.22+cpprest-lts, which fixes crashes of the Asio HTTP client and listener on Windows with Boost 1.91.0 and later
 - Moved to the [cpprest-lts](https://github.com/cpprest-lts) forks of the C++ REST SDK and WebSocket++, which require Boost 1.66.0 or higher, and added Ubuntu 26.04 and C++23 builds to CI
 - Improvements to WebSocket handling to support port sharing
 - Added Visual Studio 2026 and Boost 1.65.1 builds to CI, and updated dependencies

@@ -104,7 +104,7 @@ add_library(nmos-cpp::Boost ALIAS Boost)
 # cpprestsdk
 
 set(CPPRESTSDK_VERSION_MIN "2.10.19")
-set(CPPRESTSDK_VERSION_CUR "2.10.21")
+set(CPPRESTSDK_VERSION_CUR "2.10.22")
 find_package(cpprestsdk REQUIRED)
 if(NOT cpprestsdk_VERSION)
     message(STATUS "Found cpprestsdk unknown version; minimum version: " ${CPPRESTSDK_VERSION_MIN})
