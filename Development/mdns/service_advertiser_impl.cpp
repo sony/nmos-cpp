@@ -1,5 +1,6 @@
 #include "mdns/service_advertiser_impl.h"
 
+#include <algorithm>
 #include <boost/asio/ip/address.hpp>
 #include "mdns/dns_sd_impl.h"
 #include "slog/all_in_one.h"
@@ -241,6 +242,24 @@ namespace mdns_details
 
         return result;
     }
+
+    static bool unregister_service(std::vector<service>& services, const std::string& name, const std::string& type, const std::string& domain, slog::base_gate& gate)
+    {
+        // try to find a service that matches
+        const auto found = std::find_if(services.begin(), services.end(), [&](const service& service)
+        {
+            return service.name == name && service.type == type && service.domain == domain;
+        });
+        if (services.end() == found) return false;
+
+        // deallocating the reference withdraws the advertisement
+        DNSServiceRefDeallocate(found->sdRef);
+        services.erase(found);
+
+        slog::log<slog::severities::info>(gate, SLOG_FLF) << "Withdrew advertisement for: " << name << "." << type << (domain.empty() ? "" : "." + domain);
+
+        return true;
+    }
 }
 
 namespace mdns
@@ -330,6 +349,16 @@ namespace mdns
                 });
             }
 
+            pplx::task<bool> unregister_service(const std::string& name, const std::string& type, const std::string& domain) override
+            {
+                return pplx::create_task([=]
+                {
+                    // Lock also required here, for services
+                    std::lock_guard<std::mutex> lock(mutex);
+                    return mdns_details::unregister_service(services, name, type, domain, gate);
+                });
+            }
+
         private:
             DNSServiceRef client;
             std::vector<mdns_details::service> services;
@@ -389,5 +418,10 @@ namespace mdns
     pplx::task<bool> service_advertiser::update_record(const std::string& name, const std::string& type, const std::string& domain, const txt_records& txt_records)
     {
         return impl->update_record(name, type, domain, txt_records);
+    }
+
+    pplx::task<bool> service_advertiser::unregister_service(const std::string& name, const std::string& type, const std::string& domain)
+    {
+        return impl->unregister_service(name, type, domain);
     }
 }

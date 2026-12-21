@@ -370,6 +370,7 @@ namespace
         pplx::task<bool> register_address(const std::string&, const std::string&, const std::string&, std::uint32_t) override { return pplx::task_from_result(true); }
         pplx::task<bool> register_service(const std::string&, const std::string&, std::uint16_t, const std::string&, const std::string&, const mdns::txt_records&) override { return pplx::task_from_result(true); }
         pplx::task<bool> update_record(const std::string&, const std::string&, const std::string&, const mdns::txt_records&) override { return pplx::task_from_result(true); }
+        pplx::task<bool> unregister_service(const std::string&, const std::string&, const std::string&) override { return pplx::task_from_result(true); }
     };
 
     class discovery_test_gate : public slog::base_gate

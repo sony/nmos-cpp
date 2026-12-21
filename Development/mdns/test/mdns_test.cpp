@@ -370,6 +370,11 @@ namespace
             return pplx::task_from_result(false);
         }
 
+        pplx::task<bool> unregister_service(const std::string& name, const std::string& type, const std::string& domain) override
+        {
+            return pplx::task_from_result(false);
+        }
+
         slog::base_gate& gate;
     };
 
