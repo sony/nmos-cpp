@@ -437,7 +437,7 @@ namespace nmos
                 }
                 advertiser.register_service(instance_name, nmos::service_types::register_, instance_port, domain, host_name, txt_records).wait();
             }
-            // don't advertise "_nmos-node._tcp" if only v1.3
+            // don't advertise "_nmos-node._tcp" if only v1.3, except in peer-to-peer operation (see register_peer_to_peer_service)
             // see https://specs.amwa.tv/is-04/releases/v1.3.0/docs/3.2._Discovery_-_Peer_to_Peer_Operation.html#dns-sd-advertisement
             else if (nmos::service_types::node == service)
             {
@@ -513,13 +513,6 @@ namespace nmos
                 }
                 advertiser.update_record(instance_name, nmos::service_types::register_, domain, txt_records).wait();
             }
-            else if (nmos::service_types::node == service)
-            {
-                if (*api_ver.begin() < nmos::is04_versions::v1_3)
-                {
-                    advertiser.update_record(instance_name, service, domain, txt_records).wait();
-                }
-            }
             else
             {
                 advertiser.update_record(instance_name, service, domain, txt_records).wait();
@@ -536,6 +529,51 @@ namespace nmos
                 update_service(advertiser, service, {}, settings, add_records);
             }
             update_service(advertiser, service, domain, settings, std::move(add_records));
+        }
+
+        // a Node API which supports only v1.3 or higher is advertised only for peer-to-peer operation
+        // see https://specs.amwa.tv/is-04/releases/v1.3.0/docs/3.2._Discovery_-_Peer_to_Peer_Operation.html#dns-sd-advertisement
+        inline bool is_peer_to_peer_only_service(const nmos::service_type& service, const std::set<nmos::api_version>& api_ver)
+        {
+            return nmos::service_types::node == service && nmos::is04_versions::v1_3 <= *api_ver.begin();
+        }
+
+        // the domain in which register_service and update_service advertise via mDNS
+        inline std::string mdns_domain(const std::string& domain)
+        {
+            return is_local_domain(domain) ? domain : std::string{};
+        }
+
+        // helper function for registering the specified service (API) for peer-to-peer operation, via mDNS
+        bool register_peer_to_peer_service(mdns::service_advertiser& advertiser, const nmos::service_type& service, const nmos::settings& settings, mdns::structured_txt_records add_records)
+        {
+            const auto api_ver = details::service_versions(service, settings);
+            if (!is_peer_to_peer_only_service(service, api_ver)) return false;
+
+            const auto instance_name = service_name(service, settings);
+            const auto instance_port_or_disabled = details::service_port(service, settings);
+            if (0 > instance_port_or_disabled) return false;
+            const auto instance_port = (uint16_t)instance_port_or_disabled;
+            auto records = nmos::make_txt_records(service, nmos::fields::pri(settings), api_ver, nmos::get_service_protocol(service, settings), nmos::is_api_authorization_protected(service, settings));
+            records.insert(records.end(), std::make_move_iterator(add_records.begin()), std::make_move_iterator(add_records.end()));
+            const auto txt_records = mdns::make_txt_records(records);
+
+            const auto domain = utility::us2s(nmos::get_domain(settings));
+            // nmos::settings has the fully-qualified host name, but mdns::service_advertiser needs the host name and domain separately
+            const auto full_name = utility::us2s(nmos::get_host_name(settings));
+            const auto host_name = ierase_tail_copy(full_name, "." + domain);
+
+            return advertiser.register_service(instance_name, service, instance_port, mdns_domain(domain), host_name, txt_records).get();
+        }
+
+        // helper function for withdrawing the advertisement made by register_peer_to_peer_service
+        bool unregister_peer_to_peer_service(mdns::service_advertiser& advertiser, const nmos::service_type& service, const nmos::settings& settings)
+        {
+            const auto api_ver = details::service_versions(service, settings);
+            if (!is_peer_to_peer_only_service(service, api_ver)) return false;
+
+            const auto domain = utility::us2s(nmos::get_domain(settings));
+            return advertiser.unregister_service(service_name(service, settings), service, mdns_domain(domain)).get();
         }
 
         namespace details

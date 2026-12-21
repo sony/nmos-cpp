@@ -161,6 +161,16 @@ namespace nmos
         // helper function for updating the specified service (API) TXT records
         void update_service(mdns::service_advertiser& advertiser, const nmos::service_type& service, const nmos::settings& settings, mdns::structured_txt_records add_records = {});
 
+        // helper function for registering the specified service (API) for peer-to-peer operation, via mDNS, with additional TXT records
+        // this applies only to the Node API of a Node which supports only v1.3 or higher, which register_service does not advertise;
+        // it returns whether it registered the service, so false for any other service
+        // see https://specs.amwa.tv/is-04/releases/v1.3.0/docs/3.2._Discovery_-_Peer_to_Peer_Operation.html#dns-sd-advertisement
+        bool register_peer_to_peer_service(mdns::service_advertiser& advertiser, const nmos::service_type& service, const nmos::settings& settings, mdns::structured_txt_records add_records = {});
+
+        // helper function for withdrawing the advertisement made by register_peer_to_peer_service
+        // this returns whether it withdrew the advertisement, so false for any other service
+        bool unregister_peer_to_peer_service(mdns::service_advertiser& advertiser, const nmos::service_type& service, const nmos::settings& settings);
+
         // DEPRECATED: this overload is unused; prefer resolve_service_ which also returns api_ver/priority info.
         // Helper function for resolving instances of the specified service (API), returning a list of base URIs
         // (with the API version path appended), highest version and highest priority first, and (by default)

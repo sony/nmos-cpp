@@ -1120,6 +1120,21 @@ namespace nmos
             }
         }
 
+        // a Node which supports only v1.3 or higher advertises its Node API only in peer-to-peer operation, so it is registered
+        // with the 'ver_' TXT records the first time they are advertised, and withdrawn when peer-to-peer operation ends
+        // see https://specs.amwa.tv/is-04/releases/v1.3.0/docs/3.2._Discovery_-_Peer_to_Peer_Operation.html#dns-sd-advertisement
+        bool register_node_service(mdns::service_advertiser& advertiser, const nmos::settings& settings, const nmos::api_resource_versions& ver)
+        {
+            const auto pri = nmos::fields::pri(settings);
+            return nmos::service_priorities::no_priority != pri
+                && nmos::experimental::register_peer_to_peer_service(advertiser, nmos::service_types::node, settings, nmos::make_ver_records(ver));
+        }
+
+        bool unregister_node_service(mdns::service_advertiser& advertiser, const nmos::settings& settings)
+        {
+            return nmos::experimental::unregister_peer_to_peer_service(advertiser, nmos::service_types::node, settings);
+        }
+
         void peer_to_peer_operation(nmos::model& model, const nmos::id& grain_id, mdns::service_discovery& discovery, mdns::service_advertiser& advertiser, slog::base_gate& gate)
         {
             slog::log<slog::severities::info>(gate, SLOG_FLF) << "Adopting peer-to-peer operation";
@@ -1134,6 +1149,7 @@ namespace nmos
 
             // values for the 'ver_' TXT records advertised in peer-to-peer operation
             api_resource_versions ver;
+            bool first_update = true;
 
             // intermittently attempting discovery of a Registration API while in peer-to-peer mode seems like a good idea?
             bool registration_services_discovered(false);
@@ -1211,13 +1227,20 @@ namespace nmos
                 }
 
                 slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Updating the 'ver_' TXT records";
-                update_node_service(advertiser, model.settings, ver);
+                if (!(first_update && register_node_service(advertiser, model.settings, ver)))
+                {
+                    update_node_service(advertiser, model.settings, ver);
+                }
+                first_update = false;
 
                 earliest_allowed_update = now + max_update_rate;
             }
 
             slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Withdrawing the 'ver_' TXT records";
-            update_node_service(advertiser, model.settings);
+            if (!unregister_node_service(advertiser, model.settings))
+            {
+                update_node_service(advertiser, model.settings);
+            }
 
             cancellation_source.cancel();
             // wait without the lock since it is also used by the background tasks
