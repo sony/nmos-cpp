@@ -17,13 +17,6 @@ namespace nmos
 {
     namespace experimental
     {
-        namespace fields
-        {
-            const web::json::field_as_string_or ver{ U("ver"),{} };
-            //const web::json::field_as_integer_or pri{ U("pri"), nmos::service_priorities::no_priority }; already defined in settings.h
-            const web::json::field_as_string_or uri{ U("uri"),{} };
-        }
-
         namespace details
         {
             // thread to fetch token and public keys from service
@@ -135,7 +128,7 @@ namespace nmos
                 case request_authorization_server_metadata:
                     if (details::request_authorization_server_metadata(model, authorization_state, authorization_service_error, load_ca_certificates, gate))
                     {
-                        // reterive client metadata from cache
+                        // retrieve client metadata from cache
                         const auto client_metadata = nmos::experimental::get_client_metadata(authorization_state);
 
                         // does the client have a scope? A client without a scope is one that doesn't access any protected APIs (i.e. client isn't required to register with Authorization server).
@@ -195,7 +188,7 @@ namespace nmos
                                         if (details::request_client_metadata_from_openid_connect(model, authorization_state, load_ca_certificates, save_authorization_client, gate))
                                         {
                                             mode = (web::http::oauth2::experimental::grant_types::client_credentials.name == authorization_flow) ? authorization_operation // client credentials flow
-                                                : (is_access_token_bad() ? authorization_code_flow : authorization_operation_with_immediate_token_fetch); // bad access token must start from authorization code flow, otherise do token refresh
+                                                : (is_access_token_bad() ? authorization_code_flow : authorization_operation_with_immediate_token_fetch); // bad access token must start from authorization code flow, otherwise do token refresh
                                         }
                                         else
                                         {
@@ -213,7 +206,7 @@ namespace nmos
                                         // hmm, maybe use of the OpenID API to extend the client lifespan instead of re-registration
                                         mode = is_client_expired() ? client_registration // client registration
                                             : ((web::http::oauth2::experimental::grant_types::client_credentials.name == authorization_flow) ? authorization_operation // client credentials flow
-                                                : (is_access_token_bad() ? authorization_code_flow : authorization_operation_with_immediate_token_fetch)); // bad access token must start from authorization code flow, otherise do token refresh
+                                                : (is_access_token_bad() ? authorization_code_flow : authorization_operation_with_immediate_token_fetch)); // bad access token must start from authorization code flow, otherwise do token refresh
                                     }
                                 }
                                 else
@@ -222,7 +215,7 @@ namespace nmos
                                     // hmm, maybe use of the OpenID API to extend the client lifespan instead of re-registration
                                     mode = is_client_expired() ? client_registration // client registration
                                         : ((web::http::oauth2::experimental::grant_types::client_credentials.name == authorization_flow) ? authorization_operation // client credentials flow
-                                            : (is_access_token_bad() ? authorization_code_flow : authorization_operation_with_immediate_token_fetch));  // bad access token must start from authorization code flow, otherise do token refresh
+                                            : (is_access_token_bad() ? authorization_code_flow : authorization_operation_with_immediate_token_fetch));  // bad access token must start from authorization code flow, otherwise do token refresh
                                 }
                             }
                             else

@@ -43,6 +43,7 @@ set(NMOS_CPP_TEST_NMOS_TEST_SOURCES
     nmos/test/admin_ui_test.cpp
     nmos/test/annotation_api_test.cpp
     nmos/test/api_utils_test.cpp
+    nmos/test/authorization_test.cpp
     nmos/test/bcp_008_test.cpp
     nmos/test/capabilities_test.cpp
     nmos/test/channels_test.cpp
