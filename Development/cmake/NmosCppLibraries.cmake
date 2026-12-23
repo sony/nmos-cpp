@@ -886,7 +886,7 @@ set(NMOS_IS13_SCHEMAS_HEADERS
     nmos/is13_schemas/is13_schemas.h
     )
 
-set(NMOS_IS13_V1_0_TAG v1.0-dev)
+set(NMOS_IS13_V1_0_TAG v1.0.x)
 
 set(NMOS_IS13_V1_0_SCHEMAS_JSON
     third_party/is-13/${NMOS_IS13_V1_0_TAG}/APIs/schemas/annotationapi-base.json
