@@ -91,3 +91,18 @@ BST_TEST_CASE(testRqlSamplingInvalidComponents)
     // a Node may register a Flow with zero-sized components, e.g. a video input with no signal
     BST_REQUIRE(!match_flow(rql, value_of({ { U("components"), make_components(0, 0, 0, 0) } })));
 }
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testRqlSamplingEqual)
+{
+    using web::json::value_of;
+
+    const auto ycbcr422 = value_of({ { U("components"), make_components(1920, 1080, 960, 1080) } });
+    const auto ycbcr444 = value_of({ { U("components"), make_components(1920, 1080, 1920, 1080) } });
+
+    BST_REQUIRE(match_flow(U("eq(components,sampling:YCbCr-4%3A2%3A2)"), ycbcr422));
+    BST_REQUIRE(!match_flow(U("eq(components,sampling:YCbCr-4%3A2%3A2)"), ycbcr444));
+
+    BST_REQUIRE(!match_flow(U("ne(components,sampling:YCbCr-4%3A2%3A2)"), ycbcr422));
+    BST_REQUIRE(match_flow(U("ne(components,sampling:YCbCr-4%3A2%3A2)"), ycbcr444));
+}

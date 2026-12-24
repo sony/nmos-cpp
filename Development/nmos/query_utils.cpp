@@ -384,9 +384,28 @@ namespace nmos
         }
     }
 
+    static inline bool is_sampling_value(const web::json::value& value)
+    {
+        return rql::is_typed_value(value) && value.at(U("type")) == web::json::value::string(U("sampling"));
+    }
+
     rql::operators make_rql_operators(const nmos::resources& resources)
     {
         auto operators = rql::default_any_operators(equal_to, less);
+
+        // the array-friendly eq and ne compare each element of an array value, but a sampling describes a whole components array
+        const auto any_eq = operators.at(U("eq"));
+        operators[U("eq")] = [any_eq](const rql::evaluator& eval, const web::json::value& args) -> web::json::value
+        {
+            const auto value = eval(args.at(1));
+            return is_sampling_value(value) ? equal_to(eval(args.at(0), true), value) : any_eq(eval, args);
+        };
+        const auto any_ne = operators.at(U("ne"));
+        operators[U("ne")] = [any_ne](const rql::evaluator& eval, const web::json::value& args) -> web::json::value
+        {
+            const auto value = eval(args.at(1));
+            return is_sampling_value(value) ? rql::details::logical_not(equal_to(eval(args.at(0), true), value)) : any_ne(eval, args);
+        };
 
         operators[U("rel")] = std::bind(experimental::rel, std::cref(resources), std::placeholders::_1, std::placeholders::_2);
         operators[U("sub")] = experimental::sub;

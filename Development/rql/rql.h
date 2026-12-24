@@ -68,6 +68,11 @@ namespace rql
 
     web::json::value default_equal_to(const web::json::value& lhs, const web::json::value& rhs);
     web::json::value default_less(const web::json::value& lhs, const web::json::value& rhs);
+
+    namespace details
+    {
+        web::json::value logical_not(const web::json::value& arg);
+    }
 }
 
 #endif
