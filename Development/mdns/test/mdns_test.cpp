@@ -370,6 +370,11 @@ namespace
             return pplx::task_from_result(false);
         }
 
+        pplx::task<bool> unregister_service(const std::string& name, const std::string& type, const std::string& domain) override
+        {
+            return pplx::task_from_result(false);
+        }
+
         slog::base_gate& gate;
     };
 
@@ -429,4 +434,49 @@ BST_TEST_CASE(testDnsGetAddrInfo)
     auto results = discover.getaddrinfo("google-public-dns-a.google.com").get();
     BST_REQUIRE(!results.empty());
     BST_REQUIRE_EQUAL("8.8.8.8", results[0].ip_address);
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testBrowseTimeout)
+{
+    using std::chrono::milliseconds;
+    using std::chrono::seconds;
+    using mdns::details::browse_timeout;
+
+    const auto start = std::chrono::steady_clock::now();
+    const auto earliest = start + seconds(1);
+    const auto latest = start + seconds(5);
+    const auto quiet = mdns::details::browse_quiet_period;
+
+    // nothing found yet
+    BST_CHECK(latest == browse_timeout(false, true, latest, earliest, start));
+    BST_CHECK(latest == browse_timeout(false, false, latest, earliest, start + seconds(2)));
+
+    // more coming
+    BST_CHECK(latest == browse_timeout(true, true, latest, earliest, start + seconds(2)));
+
+    // quiet period running, then over
+    {
+        const auto last_reply = start + seconds(2);
+        const auto timeout = browse_timeout(true, false, latest, earliest, last_reply);
+        BST_CHECK(last_reply + quiet == timeout);
+        BST_CHECK(timeout > last_reply + quiet - milliseconds(1));
+        BST_CHECK(timeout <= last_reply + quiet);
+        // another reply starts it again
+        BST_CHECK(timeout + quiet == browse_timeout(true, false, latest, earliest, timeout));
+    }
+
+    // never before the minimum
+    BST_CHECK(earliest == browse_timeout(true, false, latest, earliest, start + milliseconds(300)));
+    BST_CHECK(earliest + milliseconds(150) == browse_timeout(true, false, latest, earliest, start + milliseconds(900)));
+
+    // never after the limit
+    BST_CHECK(latest == browse_timeout(true, false, latest, earliest, latest - milliseconds(100)));
+    BST_CHECK(latest == browse_timeout(true, false, latest, earliest, latest + seconds(1)));
+
+    // a limit that's less than the minimum only applies once there has been a reply
+    const auto early = start + milliseconds(500);
+    BST_CHECK(earliest == browse_timeout(false, true, early, earliest, start));
+    BST_CHECK(early == browse_timeout(false, false, early, earliest, start + milliseconds(100)));
+    BST_CHECK(early == browse_timeout(true, false, early, earliest, start + milliseconds(100)));
 }

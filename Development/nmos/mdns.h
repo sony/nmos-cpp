@@ -1,6 +1,7 @@
 #ifndef NMOS_MDNS_H
 #define NMOS_MDNS_H
 
+#include <chrono>
 #include <list>
 #include "cpprest/base_uri.h"
 #include "mdns/core.h" // for mdns::structured_txt_records
@@ -160,6 +161,16 @@ namespace nmos
         // helper function for updating the specified service (API) TXT records
         void update_service(mdns::service_advertiser& advertiser, const nmos::service_type& service, const nmos::settings& settings, mdns::structured_txt_records add_records = {});
 
+        // helper function for registering the specified service (API) for peer-to-peer operation, via mDNS, with additional TXT records
+        // this applies only to the Node API of a Node which supports only v1.3 or higher, which register_service does not advertise;
+        // it returns whether it registered the service, so false for any other service
+        // see https://specs.amwa.tv/is-04/releases/v1.3.0/docs/3.2._Discovery_-_Peer_to_Peer_Operation.html#dns-sd-advertisement
+        bool register_peer_to_peer_service(mdns::service_advertiser& advertiser, const nmos::service_type& service, const nmos::settings& settings, mdns::structured_txt_records add_records = {});
+
+        // helper function for withdrawing the advertisement made by register_peer_to_peer_service
+        // this returns whether it withdrew the advertisement, so false for any other service
+        bool unregister_peer_to_peer_service(mdns::service_advertiser& advertiser, const nmos::service_type& service, const nmos::settings& settings);
+
         // DEPRECATED: this overload is unused; prefer resolve_service_ which also returns api_ver/priority info.
         // Helper function for resolving instances of the specified service (API), returning a list of base URIs
         // (with the API version path appended), highest version and highest priority first, and (by default)
@@ -174,12 +185,27 @@ namespace nmos
             return resolve_service(discovery, service, browse_domain, api_ver, api_proto, api_auth, randomize, std::chrono::duration_cast<std::chrono::steady_clock::duration>(timeout), token);
         }
 
+        // the time limits for a search for a service (API) based on settings, for each kind of browse
+        struct discovery_timeouts
+        {
+            std::chrono::steady_clock::duration unicast;
+            std::chrono::steady_clock::duration mdns;
+        };
+
+        // get the time limits for a search from the specified settings
+        //  - with a token that cannot be cancelled: dns_sd_unicast_timeout for unicast DNS, and one second for mDNS
+        //  - with a cancelable token              : discovery_backoff_max for both, for a search in the background
+        discovery_timeouts get_discovery_timeouts(const nmos::settings& settings, const pplx::cancellation_token& token = pplx::cancellation_token::none());
+
         // Helper function for resolving instances of the specified service (API) based on the specified settings,
         // returning a list of base URIs (with the API version path appended), highest version and highest priority
         // first, services with the same priority ordered randomly.
         // The browse method is selected by the dns_sd_browse_mode setting per TR-10-9 Section 15
         // (delegates to resolve_service_, which carries the dual-discovery logic).
         pplx::task<std::list<web::uri>> resolve_service(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const pplx::cancellation_token& token = pplx::cancellation_token::none());
+
+        // Same as the overload above, but with the specified time limits, whether or not the token is cancelable
+        pplx::task<std::list<web::uri>> resolve_service(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const discovery_timeouts& timeouts, const pplx::cancellation_token& token = pplx::cancellation_token::none());
 
         typedef std::pair<api_version, service_priority> api_ver_pri;
         typedef std::pair<api_ver_pri, web::uri> resolved_service;
@@ -205,6 +231,9 @@ namespace nmos
         //  - unicast       : unicast DNS only
         //  - mdns          : mDNS only
         pplx::task<std::list<resolved_service>> resolve_service_(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const pplx::cancellation_token& token = pplx::cancellation_token::none());
+
+        // Same as the overload above, but with the specified time limits, whether or not the token is cancelable
+        pplx::task<std::list<resolved_service>> resolve_service_(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const discovery_timeouts& timeouts, const pplx::cancellation_token& token = pplx::cancellation_token::none());
     }
 }
 

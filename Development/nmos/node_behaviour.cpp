@@ -9,6 +9,7 @@
 #include "nmos/api_utils.h" // for nmos::type_from_resourceType
 #include "nmos/authorization_state.h"
 #include "nmos/client_utils.h"
+#include "nmos/discovery_utils.h"
 #include "nmos/mdns.h"
 #include "nmos/model.h"
 #include "nmos/query_utils.h"
@@ -260,7 +261,8 @@ namespace nmos
             slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Trying Registration API discovery";
 
             // lock to read settings, then unlock to wait for the discovery task to complete
-            auto registration_services = with_read_lock(model.mutex, [&]
+            std::list<web::uri> registration_services;
+            const bool completed = nmos::details::discover_services(model, registration_services, [&](const pplx::cancellation_token& search_token)
             {
                 auto& settings = model.settings;
 
@@ -268,13 +270,18 @@ namespace nmos
                 {
                     slog::log<slog::severities::info>(gate, SLOG_FLF) << "Attempting discovery of a Registration API in domain: " << nmos::get_domain(settings);
 
-                    return nmos::experimental::resolve_service(discovery, nmos::service_types::registration, settings, token);
+                    // the time limits depend on the caller's token, since the search token is always cancelable
+                    const auto timeouts = nmos::experimental::get_discovery_timeouts(settings, token);
+                    return nmos::experimental::resolve_service(discovery, nmos::service_types::registration, settings, timeouts, search_token);
                 }
                 else
                 {
                     return pplx::task_from_result(std::list<web::uri>{});
                 }
-            }).get();
+            }, token);
+
+            // the model is being shut down
+            if (!completed) return false;
 
             with_write_lock(model.mutex, [&]
             {
@@ -293,7 +300,7 @@ namespace nmos
                     }
                 }
 
-                if (!registration_services.empty()) slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Using the Registration API(s):" << slog::log_manip([&](slog::log_statement& s)
+                if (!registration_services.empty()) slog::log<slog::severities::info>(gate, SLOG_FLF) << "Using the Registration API(s):" << slog::log_manip([&](slog::log_statement& s)
                 {
                     for (auto& registration_service : registration_services)
                     {
@@ -1113,6 +1120,21 @@ namespace nmos
             }
         }
 
+        // a Node which supports only v1.3 or higher advertises its Node API only in peer-to-peer operation, so it is registered
+        // with the 'ver_' TXT records the first time they are advertised, and withdrawn when peer-to-peer operation ends
+        // see https://specs.amwa.tv/is-04/releases/v1.3.0/docs/3.2._Discovery_-_Peer_to_Peer_Operation.html#dns-sd-advertisement
+        bool register_node_service(mdns::service_advertiser& advertiser, const nmos::settings& settings, const nmos::api_resource_versions& ver)
+        {
+            const auto pri = nmos::fields::pri(settings);
+            return nmos::service_priorities::no_priority != pri
+                && nmos::experimental::register_peer_to_peer_service(advertiser, nmos::service_types::node, settings, nmos::make_ver_records(ver));
+        }
+
+        bool unregister_node_service(mdns::service_advertiser& advertiser, const nmos::settings& settings)
+        {
+            return nmos::experimental::unregister_peer_to_peer_service(advertiser, nmos::service_types::node, settings);
+        }
+
         void peer_to_peer_operation(nmos::model& model, const nmos::id& grain_id, mdns::service_discovery& discovery, mdns::service_advertiser& advertiser, slog::base_gate& gate)
         {
             slog::log<slog::severities::info>(gate, SLOG_FLF) << "Adopting peer-to-peer operation";
@@ -1127,6 +1149,7 @@ namespace nmos
 
             // values for the 'ver_' TXT records advertised in peer-to-peer operation
             api_resource_versions ver;
+            bool first_update = true;
 
             // intermittently attempting discovery of a Registration API while in peer-to-peer mode seems like a good idea?
             bool registration_services_discovered(false);
@@ -1204,13 +1227,20 @@ namespace nmos
                 }
 
                 slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Updating the 'ver_' TXT records";
-                update_node_service(advertiser, model.settings, ver);
+                if (!(first_update && register_node_service(advertiser, model.settings, ver)))
+                {
+                    update_node_service(advertiser, model.settings, ver);
+                }
+                first_update = false;
 
                 earliest_allowed_update = now + max_update_rate;
             }
 
             slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Withdrawing the 'ver_' TXT records";
-            update_node_service(advertiser, model.settings);
+            if (!unregister_node_service(advertiser, model.settings))
+            {
+                update_node_service(advertiser, model.settings);
+            }
 
             cancellation_source.cancel();
             // wait without the lock since it is also used by the background tasks

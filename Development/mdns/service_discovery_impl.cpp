@@ -105,6 +105,7 @@ namespace mdns_details
         const auto now = std::chrono::steady_clock::now();
         const auto latest_timeout = now + latest_timeout_;
         const auto earliest_timeout = now + earliest_timeout_;
+        auto last_reply = now;
 
         slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "DNSServiceBrowse for regtype: " << type << " domain: " << domain << " on interface: " << put_interface_id(interface_id);
 
@@ -116,7 +117,7 @@ namespace mdns_details
             do
             {
                 // wait for up to timeout for a response
-                const auto& absolute_timeout = reply_timeout(had_enough, more_coming, latest_timeout, earliest_timeout);
+                const auto absolute_timeout = details::browse_timeout(had_enough, more_coming, latest_timeout, earliest_timeout, last_reply);
                 int wait_millis = (std::max)(0, (int)std::chrono::duration_cast<std::chrono::milliseconds>(absolute_timeout - std::chrono::steady_clock::now()).count());
 
                 // process the next browse responses (callback may be called more than once, or (at least with Avahi!) not at all, in any call to DNSServiceProcessResult)
@@ -127,6 +128,8 @@ namespace mdns_details
                 {
                     slog::log<slog::severities::too_much_info>(gate, SLOG_FLF) << "After DNSServiceBrowse, DNSServiceProcessResult succeeded";
                     // callback called, potentially more results coming
+                    // the callback may have taken a while, e.g. to resolve the service, so the quiet period starts now
+                    last_reply = std::chrono::steady_clock::now();
                 }
                 else if (errorCode == kDNSServiceErr_Timeout_)
                 {
@@ -139,7 +142,7 @@ namespace mdns_details
                     break;
                 }
 
-            } while (reply_timeout(had_enough, more_coming, latest_timeout, earliest_timeout) > std::chrono::steady_clock::now());
+            } while (details::browse_timeout(had_enough, more_coming, latest_timeout, earliest_timeout, last_reply) > std::chrono::steady_clock::now());
 
             DNSServiceRefDeallocate(client);
         }
