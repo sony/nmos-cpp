@@ -11,7 +11,7 @@
 #include "nmos/api_downgrade.h"
 #include "nmos/api_utils.h" // for nmos::resourceType_from_type
 #include "nmos/rational.h"
-#include "nmos/sdp_utils.h" // for nmos::details::make_sampling
+#include "nmos/sdp_utils.h" // for nmos::details::make_sampling, nmos::details::parse_exactframerate
 #include "nmos/version.h"
 #include "rql/rql.h"
 
@@ -152,18 +152,12 @@ namespace nmos
             return U("the value of the 'paging.since' parameter must be less than or equal to the effective value of the 'paging.until' parameter");
         }
 
-        template <typename T>
-        static inline T istringstreamed(const utility::string_t& value, const T& default_value = {})
-        {
-            T result{ default_value }; std::istringstream is(utility::us2s(value)); is >> result; return result;
-        }
-
         // a rational is a string in a query, or a rational object in a resource
         static inline bst::optional<nmos::rational> parse_rational_value(const web::json::value& value)
         {
             try
             {
-                return value.is_string() ? istringstreamed<nmos::rational>(value.as_string()) : parse_rational(value);
+                return value.is_string() ? parse_exactframerate(value.as_string()) : parse_rational(value);
             }
             catch (const web::json::json_exception&)
             {

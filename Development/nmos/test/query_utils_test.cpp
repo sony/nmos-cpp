@@ -64,6 +64,22 @@ BST_TEST_CASE(testRqlRationalInvalidValues)
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////
+BST_TEST_CASE(testRqlRationalInteger)
+{
+    using web::json::value_of;
+
+    const auto rate25 = value_of({ { U("grain_rate"), value_of({ { U("numerator"), 25 }, { U("denominator"), 1 } }) } });
+    const auto rate0 = value_of({ { U("grain_rate"), value_of({ { U("numerator"), 0 }, { U("denominator"), 1 } }) } });
+
+    BST_REQUIRE(match_flow(U("eq(grain_rate,rational:25)"), rate25));
+    BST_REQUIRE(!match_flow(U("eq(grain_rate,rational:25)"), rate0));
+    BST_REQUIRE(match_flow(U("lt(grain_rate,rational:30)"), rate25));
+
+    // a rational with a zero denominator matches nothing
+    BST_REQUIRE(!match_flow(U("eq(grain_rate,rational:25%2F0)"), rate0));
+}
+
+////////////////////////////////////////////////////////////////////////////////////////////
 BST_TEST_CASE(testRqlSamplingInvalidComponents)
 {
     using web::json::value_of;
