@@ -836,33 +836,47 @@ namespace nmos
                     web::uri token_issuer;
                     const auto audience = with_read_lock(model.mutex, [&] { return nmos::get_host_name(model.settings); });
                     // note: the validate_authorization returns the token_issuer via function parameter
-                    const auto result = nmos::experimental::validate_authorization(req, scope, audience, token_issuer, access_token_validation, gate_);
+                    auto result = nmos::experimental::validate_authorization(req, scope, audience, token_issuer, access_token_validation, gate_);
                     if (!result)
                     {
-                        // set error repsonse
-                        auto realm = web::http::get_host_port(req).first;
-                        if (realm.empty()) { realm = with_read_lock(model.mutex, [&] { return nmos::get_host(model.settings); }); }
-                        const auto retry_after = with_read_lock(model.mutex, [&] { return nmos::experimental::fields::service_unavailable_retry_after(model.settings); });
-                        set_error_reply(res, realm, retry_after, result);
-
-                        // if no matching public keys caused the error, trigger a re-fetch to obtain public keys from the token issuer (authorization_state.token_issuer)
+                        // is error due to no matching public keys
                         if (result.value == authorization_error::no_matching_keys)
                         {
-                            slog::log<slog::severities::warning>(gate, SLOG_FLF) << "Authorization warning: " << result.message;
-
-                            with_write_lock(authorization_state.mutex, [&authorization_state, token_issuer]
+                            // if the token issuer is trusted, then trigger a re-fetch of public keys
+                            // otherwise the token is rejected and set an error response
+                            if (with_read_lock(model.mutex, [&] { return nmos::experimental::is_trusted_issuer(model.settings, token_issuer); }))
                             {
-                                authorization_state.fetch_token_issuer_pubkeys = true;
-                                authorization_state.token_issuer = token_issuer;
-                            });
+                                slog::log<slog::severities::warning>(gate, SLOG_FLF) << "Authorization warning: " << result.message;
 
-                            auto lock = model.write_lock();
-                            model.notify();
+                                with_write_lock(authorization_state.mutex, [&authorization_state, token_issuer]
+                                {
+                                    authorization_state.fetch_token_issuer_pubkeys = true;
+                                    authorization_state.token_issuer = token_issuer;
+                                });
+
+                                auto lock = model.write_lock();
+                                model.notify();
+                            }
+                            else
+                            {
+                                slog::log<slog::severities::error>(gate, SLOG_FLF) << "Rejected token from untrusted issuer: " << token_issuer.to_string();
+                                result = authorization_error{ authorization_error::failed, "Rejected token from untrusted issuer: " + utility::us2s(token_issuer.to_string()) };
+                            }
                         }
                         else
                         {
                             slog::log<slog::severities::error>(gate, SLOG_FLF) << "Authorization error: " << result.message;
                         }
+
+                        // set error response
+                        auto realm = web::http::get_host_port(req).first;
+                        with_read_lock(model.mutex, [&]
+                        {
+                            const auto& settings = model.settings;
+                            if (realm.empty()) { realm = nmos::get_host(settings); }
+                            const auto retry_after = nmos::experimental::fields::service_unavailable_retry_after(settings);
+                            set_error_reply(res, realm, retry_after, result);
+                        });
 
                         throw nmos::details::to_api_finally_handler{}; // in order to skip other route handlers and then send the response
                     }

@@ -17,7 +17,7 @@ namespace nmos
                 static utility::string_t create_client_assertion(const utility::string_t& issuer, const utility::string_t& subject, const web::uri& audience, const std::chrono::seconds& token_lifetime, const utility::string_t& public_key, const utility::string_t& private_key, const utility::string_t& keyid)
                 {
                     using namespace jwt::traits;
-                    
+
                     const auto now = std::chrono::system_clock::now();
 
                     // use server private key to create client_assertion (JWT)
@@ -50,7 +50,7 @@ namespace nmos
                     if (audience.is_empty())
                     {
                         throw jwk_exception("empty audience");
-                    }                    
+                    }
                     return create_client_assertion(issuer, subject, audience, token_lifetime, rsa_public_key(private_key), private_key, keyid);
                 }
             };

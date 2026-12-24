@@ -1,6 +1,8 @@
 #include "nmos/authorization.h"
 
 #include <boost/algorithm/string/predicate.hpp>
+#include <boost/algorithm/cxx11/any_of.hpp>
+#include "nmos/api_utils.h"
 #include "nmos/authorization_utils.h"
 #include "nmos/jwt_validator.h"
 #include "nmos/slog.h"
@@ -45,6 +47,44 @@ namespace nmos
 
             // reaching here indicates token validation has failed so treat it as expired
             return true;
+        }
+
+        bool is_trusted_issuer(const nmos::settings& settings, const web::uri& token_issuer)
+        {
+            auto is_same_endpoint = [&](const web::uri& lhs, const web::uri& rhs)
+            {
+                auto is_secure = [](const web::uri& uri) { return web::is_secure_uri_scheme(uri.scheme()); };
+                auto get_port = [](const web::uri& address) {return address.port() > 0 ? address.port() : web::uri_schemes::https == address.scheme() ? 443 : 80; };
+                return lhs.host() == rhs.host() && is_secure(lhs) == is_secure(rhs) && get_port(lhs) == get_port(rhs);
+            };
+
+            auto is_trusted_discovered_issuer = [&]()
+            {
+                if (settings.has_array_field(nmos::experimental::fields::authorization_services))
+                {
+                    const auto authorization_services = nmos::experimental::fields::authorization_services(settings);
+                    return boost::algorithm::any_of(authorization_services.as_array(), [&](const web::json::value& service)
+                    {
+                        return is_same_endpoint(web::uri(nmos::experimental::fields::uri(service)), token_issuer);
+                    });
+                }
+                return false;
+            };
+
+            auto is_trusted_fallback_issuer = [&]()
+            {
+                if (settings.has_field(nmos::experimental::fields::authorization_address))
+                {
+                    return is_same_endpoint(web::uri_builder()
+                        .set_scheme(nmos::http_scheme(settings))
+                        .set_host(nmos::experimental::fields::authorization_address(settings))
+                        .set_port(nmos::experimental::fields::authorization_port(settings))
+                        .to_uri(), token_issuer);
+                }
+                return false;
+            };
+
+            return is_trusted_discovered_issuer() || is_trusted_fallback_issuer();
         }
 
         utility::string_t get_client_id(const web::http::http_headers& headers, slog::base_gate& gate)
