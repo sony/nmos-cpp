@@ -127,6 +127,11 @@ namespace nmos
         //   mdns    | local.      | mdns
         const web::json::field_as_integer_or dns_sd_browse_mode{ U("dns_sd_browse_mode"), 0 };
 
+        // dns_sd_unicast_timeout [node]: how long, in seconds, a search for a service (API) waits for unicast DNS-SD before it is considered unsuccessful
+        // With dns_sd_browse_mode both(0), that is when the mDNS fallback starts, so this may need to be increased for a DNS server that takes more than a second to answer
+        // A search ends sooner when a service is found; the background search in peer-to-peer operation uses discovery_backoff_max instead
+        const web::json::field_as_integer_or dns_sd_unicast_timeout{ U("dns_sd_unicast_timeout"), 1 };
+
         // host_address/host_addresses [registry, node]: IP addresses used to construct response headers (e.g. 'Link' or 'Location'), and host and URL fields in the data model, so not loopback addresses
         const web::json::field_as_string_or host_address{ U("host_address"), U("127.0.0.1") }; // when omitted, the first of host_addresses is used
         const web::json::field_as_array host_addresses{ U("host_addresses") }; // when omitted, the host's non-loopback addresses are used

@@ -685,7 +685,8 @@ namespace nmos
                         if (!both_results[first_result.second]->empty()) linked_source.cancel();
 
                         return both_tasks[0 == first_result.second ? 1 : 0];
-                    }).then([results, both_results](pplx::task<bool> finally)
+                        // this continuation must run even if the token has just been cancelled, so that the other task is always waited for
+                    }, pplx::cancellation_token::none()).then([results, both_results](pplx::task<bool> finally)
                     {
                         finally.wait();
 
@@ -766,6 +767,19 @@ namespace nmos
             });
         }
 
+        // get the time limits for a search from the specified settings
+        discovery_timeouts get_discovery_timeouts(const nmos::settings& settings, const pplx::cancellation_token& token)
+        {
+            if (token.is_cancelable())
+            {
+                const auto timeout = std::chrono::seconds(nmos::fields::discovery_backoff_max(settings));
+                return{ timeout, timeout };
+            }
+
+            // for mDNS, use a short timeout that's long enough to ensure the daemon's cache is exhausted
+            return{ std::chrono::seconds(nmos::fields::dns_sd_unicast_timeout(settings)), std::chrono::seconds(1) };
+        }
+
         // Helper function for resolving instances of the specified service (API) based on the specified settings,
         // returning a list of base URIs (with the API version path appended), highest version and highest priority
         // first, services with the same priority ordered randomly.
@@ -773,7 +787,13 @@ namespace nmos
         // (delegates to resolve_service_, which carries the dual-discovery logic).
         pplx::task<std::list<web::uri>> resolve_service(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const pplx::cancellation_token& token)
         {
-            return resolve_service_(discovery, service, settings, token).then([](std::list<resolved_service> resolved_services)
+            return resolve_service(discovery, service, settings, get_discovery_timeouts(settings, token), token);
+        }
+
+        // Same as the overload above, but with the specified time limits, whether or not the token is cancelable
+        pplx::task<std::list<web::uri>> resolve_service(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const discovery_timeouts& timeouts, const pplx::cancellation_token& token)
+        {
+            return resolve_service_(discovery, service, settings, timeouts, token).then([](std::list<resolved_service> resolved_services)
             {
                 return boost::copy_range<std::list<web::uri>>(resolved_services | boost::adaptors::transformed([](const resolved_service& s)
                 {
@@ -791,6 +811,12 @@ namespace nmos
         //  - mdns          : mDNS only
         pplx::task<std::list<resolved_service>> resolve_service_(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const pplx::cancellation_token& token)
         {
+            return resolve_service_(discovery, service, settings, get_discovery_timeouts(settings, token), token);
+        }
+
+        // Same as the overload above, but with the specified time limits, whether or not the token is cancelable
+        pplx::task<std::list<resolved_service>> resolve_service_(mdns::service_discovery& discovery, const nmos::service_type& service, const nmos::settings& settings, const discovery_timeouts& timeouts, const pplx::cancellation_token& token)
+        {
             const auto browse_domain = utility::us2s(nmos::get_domain(settings));
             const auto browse_mode = dns_sd_browse_mode(nmos::fields::dns_sd_browse_mode(settings));
             const auto versions = details::service_versions(service, settings);
@@ -798,25 +824,22 @@ namespace nmos
             const auto protocols = std::set<nmos::service_protocol>{ nmos::get_service_protocol(service, settings) };
             const auto authorization = std::set<bool>{ nmos::get_service_authorization(service, settings) };
 
-            // use a short timeout that's long enough to ensure the daemon's cache is exhausted
-            // when no cancellation token is specified
-            const auto timeout = token.is_cancelable() ? nmos::fields::discovery_backoff_max(settings) : 1;
-            const auto timeout_dur = std::chrono::duration_cast<std::chrono::steady_clock::duration>(std::chrono::seconds(timeout));
-
             // determine primary browse domain based on mode
             const auto primary_domain = (browse_mode == dns_sd_browse_mode_mdns) ? std::string("local.") : browse_domain;
+            // the primary browse is mDNS in every mode when that's what the domain means
+            const auto primary_timeout = is_local_domain(primary_domain) ? timeouts.mdns : timeouts.unicast;
             const bool has_fallback = (browse_mode == dns_sd_browse_mode_both) && !is_local_domain(browse_domain);
 
-            auto primary_task = resolve_service_(discovery, service, primary_domain, versions, priorities, protocols, authorization, true, timeout_dur, token);
+            auto primary_task = resolve_service_(discovery, service, primary_domain, versions, priorities, protocols, authorization, true, primary_timeout, token);
 
             if (has_fallback)
             {
-                return primary_task.then([&discovery, service, versions, priorities, protocols, authorization, timeout_dur, token](std::list<resolved_service> results)
+                return primary_task.then([&discovery, service, versions, priorities, protocols, authorization, timeouts, token](std::list<resolved_service> results)
                 {
                     if (!results.empty()) return pplx::task_from_result(std::move(results));
 
                     // TR-10-9: unicast DNS unsuccessful, fall back to mDNS (full timeout per service)
-                    return resolve_service_(discovery, service, std::string("local."), versions, priorities, protocols, authorization, true, timeout_dur, token);
+                    return resolve_service_(discovery, service, std::string("local."), versions, priorities, protocols, authorization, true, timeouts.mdns, token);
                 });
             }
 
