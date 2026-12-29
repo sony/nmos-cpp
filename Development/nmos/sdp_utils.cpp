@@ -164,7 +164,7 @@ namespace nmos
             const auto components_sampler = boost::copy_range<components_t>(components | boost::adaptors::transformed([&max_samples](const web::json::value& component)
             {
                 const width_height_t samples{ nmos::fields::width(component), nmos::fields::height(component) };
-                if (0 != max_samples.first % samples.first || 0 != max_samples.second % samples.second) throw sdp_creation_error("unsupported components");
+                if (0 == samples.first || 0 == samples.second || 0 != max_samples.first % samples.first || 0 != max_samples.second % samples.second) throw sdp_creation_error("unsupported components");
                 return components_t::value_type{ component_name{ nmos::fields::name(component) }, { max_samples.first / samples.first, max_samples.second / samples.second } };
             }));
 

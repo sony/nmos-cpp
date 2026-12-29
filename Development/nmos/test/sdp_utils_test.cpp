@@ -81,6 +81,27 @@ BST_TEST_CASE(testMakeComponentsMakeSampling)
         nmos::make_component(nmos::component_names::Cr, 40, 40, 8)
     });
     BST_REQUIRE_THROW(nmos::details::make_sampling(test_no_integer_divisor.as_array()), std::logic_error);
+
+    const auto test_zero_size = value_of({
+        nmos::make_component(nmos::component_names::Y, 0, 0, 8),
+        nmos::make_component(nmos::component_names::Cb, 0, 0, 8),
+        nmos::make_component(nmos::component_names::Cr, 0, 0, 8)
+    });
+    BST_REQUIRE_THROW(nmos::details::make_sampling(test_zero_size.as_array()), std::logic_error);
+
+    const auto test_zero_width = value_of({
+        nmos::make_component(nmos::component_names::Y, 1920, 1080, 8),
+        nmos::make_component(nmos::component_names::Cb, 0, 1080, 8),
+        nmos::make_component(nmos::component_names::Cr, 0, 1080, 8)
+    });
+    BST_REQUIRE_THROW(nmos::details::make_sampling(test_zero_width.as_array()), std::logic_error);
+
+    const auto test_zero_height = value_of({
+        nmos::make_component(nmos::component_names::Y, 1920, 1080, 8),
+        nmos::make_component(nmos::component_names::Cb, 960, 0, 8),
+        nmos::make_component(nmos::component_names::Cr, 960, 0, 8)
+    });
+    BST_REQUIRE_THROW(nmos::details::make_sampling(test_zero_height.as_array()), std::logic_error);
 }
 
 ////////////////////////////////////////////////////////////////////////////////////////////

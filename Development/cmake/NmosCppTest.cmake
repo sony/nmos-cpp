@@ -67,6 +67,7 @@ set(NMOS_CPP_TEST_NMOS_TEST_SOURCES
     nmos/test/node_server_test.cpp
     nmos/test/paging_utils_test.cpp
     nmos/test/query_api_test.cpp
+    nmos/test/query_utils_test.cpp
     nmos/test/resources_test.cpp
     nmos/test/sdp_test_utils.cpp
     nmos/test/sdp_temporal_redundancy_test.cpp
