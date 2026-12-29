@@ -24,7 +24,16 @@ namespace nmos
 {
     namespace experimental
     {
+        namespace fields
+        {
+            const web::json::field_as_string_or ver{ U("ver"),{} };
+            //const web::json::field_as_integer_or pri{ U("pri"), nmos::service_priorities::no_priority }; already defined in settings.h
+            const web::json::field_as_string_or uri{ U("uri"),{} };
+        }
+
         bool is_access_token_expired(const utility::string_t& access_token, const issuers& issuers, const web::uri& expected_issuer, slog::base_gate& gate);
+
+        bool is_trusted_issuer(const nmos::settings& settings, const web::uri& token_issuer);
 
         utility::string_t get_client_id(const web::http::http_headers& headers, slog::base_gate& gate);
 
