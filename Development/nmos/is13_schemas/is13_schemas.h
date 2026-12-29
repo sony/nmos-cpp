@@ -7,7 +7,7 @@ namespace nmos
 {
     namespace is13_schemas
     {
-        namespace v1_0_dev
+        namespace v1_0_x
         {
             extern const char* annotationapi_base;
             extern const char* annotationapi_node_base;
