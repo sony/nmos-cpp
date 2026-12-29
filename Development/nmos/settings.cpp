@@ -106,6 +106,7 @@ namespace nmos
         "host_name": { "type": "string" },
         "domain": { "type": "string" },
         "dns_sd_browse_mode": { "type": "integer", "enum": [0, 1, 2] },
+        "dns_sd_unicast_timeout": { "$ref": "#/definitions/positiveInteger" },
         "host_address": { "type": "string" },
         "host_addresses": { "$ref": "#/definitions/stringArray" },
 

@@ -8,6 +8,7 @@
 #include "nmos/authorization_scopes.h"
 #include "nmos/authorization_state.h"
 #include "nmos/authorization_utils.h"
+#include "nmos/discovery_utils.h"
 #include "nmos/is10_versions.h"
 #include "nmos/model.h"
 #include "nmos/random.h"
@@ -400,7 +401,8 @@ namespace nmos
                 slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Trying Authorization API discovery";
 
                 // lock to read settings, then unlock to wait for the discovery task to complete
-                auto authorization_services = with_read_lock(model.mutex, [&]
+                std::list<resolved_service> authorization_services;
+                const bool completed = nmos::details::discover_services(model, authorization_services, [&](const pplx::cancellation_token& search_token)
                 {
                     auto& settings = model.settings;
 
@@ -408,13 +410,18 @@ namespace nmos
                     {
                         slog::log<slog::severities::info>(gate, SLOG_FLF) << "Attempting discovery of a Authorization API in domain: " << nmos::get_domain(settings);
 
-                        return nmos::experimental::resolve_service_(discovery, nmos::service_types::authorization, settings, token);
+                        // the time limits depend on the caller's token, since the search token is always cancelable
+                        const auto timeouts = nmos::experimental::get_discovery_timeouts(settings, token);
+                        return nmos::experimental::resolve_service_(discovery, nmos::service_types::authorization, settings, timeouts, search_token);
                     }
                     else
                     {
                         return pplx::task_from_result(std::list<resolved_service>{});
                     }
-                }).get();
+                }, token);
+
+                // the model is being shut down
+                if (!completed) return false;
 
                 with_write_lock(model.mutex, [&]
                 {

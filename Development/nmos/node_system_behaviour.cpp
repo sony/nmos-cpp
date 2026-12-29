@@ -6,6 +6,7 @@
 #include "mdns/service_discovery.h"
 #include "nmos/api_utils.h"
 #include "nmos/client_utils.h"
+#include "nmos/discovery_utils.h"
 #include "nmos/is09_versions.h"
 #include "nmos/json_schema.h"
 #include "nmos/mdns.h"
@@ -144,7 +145,8 @@ namespace nmos
             slog::log<slog::severities::more_info>(gate, SLOG_FLF) << "Trying System API discovery";
 
             // lock to read settings, then unlock to wait for the discovery task to complete
-            auto system_services = with_read_lock(model.mutex, [&]
+            std::list<web::uri> system_services;
+            const bool completed = nmos::details::discover_services(model, system_services, [&](const pplx::cancellation_token& search_token)
             {
                 auto& settings = model.settings;
 
@@ -152,13 +154,18 @@ namespace nmos
                 {
                     slog::log<slog::severities::info>(gate, SLOG_FLF) << "Attempting discovery of a System API in domain: " << nmos::get_domain(settings);
 
-                    return nmos::experimental::resolve_service(discovery, nmos::service_types::system, settings, token);
+                    // the time limits depend on the caller's token, since the search token is always cancelable
+                    const auto timeouts = nmos::experimental::get_discovery_timeouts(settings, token);
+                    return nmos::experimental::resolve_service(discovery, nmos::service_types::system, settings, timeouts, search_token);
                 }
                 else
                 {
                     return pplx::task_from_result(std::list<web::uri>{});
                 }
-            }).get();
+            }, token);
+
+            // the model is being shut down
+            if (!completed) return false;
 
             with_write_lock(model.mutex, [&]
             {
