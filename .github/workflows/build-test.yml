@@ -1,5 +1,7 @@
 # This file is auto generated, changes should be made to src/* then run build.sh to regenerate this file
 # build.sh uses kojo, https://github.com/DannyBen/kojo
+# after changing a "uses:" line, write the exact version in src/* (e.g. v5.1.0), run build.sh, then run "gh actions-lock"
+# in the repository root to update actions.lock (install it with "gh extension install github/gh-actions-lock")
 
 name: 'build-test'
 
