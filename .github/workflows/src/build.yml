@@ -1,6 +1,6 @@
 - name: setup developer command prompt for Microsoft Visual C++
   if: runner.os == 'Windows'
-  uses: TheMrMilchmann/setup-msvc-dev@v4
+  uses: TheMrMilchmann/setup-msvc-dev@v4.1.1
   with:
     arch: x64
 
@@ -25,7 +25,7 @@
 - name: restore conan cache
   if: matrix.use_conan == true
   id: conan-cache
-  uses: actions/cache/restore@v6
+  uses: actions/cache/restore@v6.1.0
   with:
     path: ~/.conan2/p
     key: conan-${{ matrix.os }}-${{ steps.conan-cache-key.outputs.compiler }}-cxx-${{ matrix.cxx_standard || 'minimum' }}-asio-${{ matrix.force_cpprest_asio }}-${{ matrix.vs_generator && 'vs-' || '' }}${{ hashFiles('Development/conanfile.py', 'Development/third_party/cmake/conan_provider.cmake') }}
@@ -58,7 +58,7 @@
 
 - name: save conan cache
   if: matrix.use_conan == true && steps.conan-cache.outputs.cache-hit != 'true'
-  uses: actions/cache/save@v6
+  uses: actions/cache/save@v6.1.0
   with:
     path: ~/.conan2/p
     key: ${{ steps.conan-cache.outputs.cache-primary-key }}

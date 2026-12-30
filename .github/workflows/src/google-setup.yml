@@ -1,5 +1,7 @@
 - name: setup google credentials
   if: env.SECRET_GOOGLE_CREDENTIALS
+  env:
+    SECRET_GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
   shell: bash
   working-directory: ${{ env.GITHUB_WORKSPACE }}
   run: |

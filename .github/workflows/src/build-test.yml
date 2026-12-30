@@ -4,11 +4,13 @@ name: 'build-test'
 
 on: [pull_request, push]
 
+permissions:
+  contents: read
+
 # secrets:
 #  * GOOGLE_CREDENTIALS - base64 encoded google service account credentials, must be a single line with no whitespace
 #  * RESULTS_SHEET_ID - google sheets id of sheet to upload results to
 env:
-  SECRET_GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
   SECRET_RESULTS_SHEET_ID: ${{ secrets.RESULTS_SHEET_ID }}
 jobs:
   build_and_test:
@@ -103,7 +105,9 @@ jobs:
             boost_version: '1.66.0'
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v5.1.0
+      with:
+        persist-credentials: false
 
     - name: set environment variables
       shell: bash
@@ -146,7 +150,7 @@ jobs:
         echo "RUNNER_WORKSPACE=${{ runner.workspace }}" >> $GITHUB_ENV
 
     - name: install python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@v6.3.0
       with:
         python-version: 3.12
 
@@ -160,8 +164,13 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
     needs: [build_and_test]
     runs-on: ubuntu-22.04
+    permissions:
+      # to push the 'badges' branch
+      contents: write
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v5.1.0
+      with:
+        persist-credentials: false
 
     - name: set environment variables
       shell: bash
@@ -171,7 +180,7 @@ jobs:
         echo "GITHUB_WORKSPACE=${{ github.workspace }}" >> $GITHUB_ENV
         echo "RUNNER_WORKSPACE=${{ runner.workspace }}" >> $GITHUB_ENV
 
-    - uses: actions/download-artifact@v7
+    - uses: actions/download-artifact@v7.0.0
       with:
         path: ${{ runner.workspace }}/artifacts
 

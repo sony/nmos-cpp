@@ -1,5 +1,3 @@
-@import google-setup
-
 @import build-setup
 
 @import build
@@ -11,5 +9,8 @@
 @import install-test
 
 @import amwa-test
+
+# only now, so that the build and test steps don't see the credentials
+@import google-setup
 
 @import save-results

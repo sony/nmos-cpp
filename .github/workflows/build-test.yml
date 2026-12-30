@@ -1,15 +1,19 @@
 # This file is auto generated, changes should be made to src/* then run build.sh to regenerate this file
 # build.sh uses kojo, https://github.com/DannyBen/kojo
+# after changing a "uses:" line, write the exact version in src/* (e.g. v5.1.0), run build.sh, then run "gh actions-lock"
+# in the repository root to update actions.lock (install it with "gh extension install github/gh-actions-lock")
 
 name: 'build-test'
 
 on: [pull_request, push]
 
+permissions:
+  contents: read
+
 # secrets:
 #  * GOOGLE_CREDENTIALS - base64 encoded google service account credentials, must be a single line with no whitespace
 #  * RESULTS_SHEET_ID - google sheets id of sheet to upload results to
 env:
-  SECRET_GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
   SECRET_RESULTS_SHEET_ID: ${{ secrets.RESULTS_SHEET_ID }}
 jobs:
   build_and_test:
@@ -104,7 +108,9 @@ jobs:
             boost_version: '1.66.0'
 
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v5.1.0
+      with:
+        persist-credentials: false
 
     - name: set environment variables
       shell: bash
@@ -147,23 +153,13 @@ jobs:
         echo "RUNNER_WORKSPACE=${{ runner.workspace }}" >> $GITHUB_ENV
 
     - name: install python
-      uses: actions/setup-python@v6
+      uses: actions/setup-python@v6.3.0
       with:
         python-version: 3.12
 
     - name: install pip
       run: |
         python -m pip install --upgrade pip
-
-    - name: setup google credentials
-      if: env.SECRET_GOOGLE_CREDENTIALS
-      shell: bash
-      working-directory: ${{ env.GITHUB_WORKSPACE }}
-      run: |
-        mkdir -p gdrive
-        echo "${{ env.SECRET_GOOGLE_CREDENTIALS }}"  > secret.b64
-        openssl base64 -d -A -in secret.b64 -out gdrive/credentials.json
-        echo "GDRIVE_CREDENTIALS=`pwd`/gdrive/credentials.json" >> $GITHUB_ENV
 
     - name: install conan
       if: matrix.use_conan == true
@@ -275,7 +271,7 @@ jobs:
     - name: restore ubuntu packages
       if: runner.os == 'Linux'
       id: debs-cache
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@v6.1.0
       with:
         path: ${{ runner.temp }}/debs
         key: debs-${{ matrix.os }}-mdns-${{ matrix.install_mdns }}-${{ hashFiles('.github/workflows/build-test.yml') }}-${{ steps.debs-key.outputs.week }}
@@ -410,7 +406,7 @@ jobs:
 
     - name: save ubuntu packages
       if: runner.os == 'Linux' && steps.debs-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@v6.1.0
       with:
         path: ${{ runner.temp }}/debs
         key: ${{ steps.debs-cache.outputs.cache-primary-key }}
@@ -445,7 +441,7 @@ jobs:
 
     - name: setup developer command prompt for Microsoft Visual C++
       if: runner.os == 'Windows'
-      uses: TheMrMilchmann/setup-msvc-dev@v4
+      uses: TheMrMilchmann/setup-msvc-dev@v4.1.1
       with:
         arch: x64
 
@@ -470,7 +466,7 @@ jobs:
     - name: restore conan cache
       if: matrix.use_conan == true
       id: conan-cache
-      uses: actions/cache/restore@v6
+      uses: actions/cache/restore@v6.1.0
       with:
         path: ~/.conan2/p
         key: conan-${{ matrix.os }}-${{ steps.conan-cache-key.outputs.compiler }}-cxx-${{ matrix.cxx_standard || 'minimum' }}-asio-${{ matrix.force_cpprest_asio }}-${{ matrix.vs_generator && 'vs-' || '' }}${{ hashFiles('Development/conanfile.py', 'Development/third_party/cmake/conan_provider.cmake') }}
@@ -503,7 +499,7 @@ jobs:
 
     - name: save conan cache
       if: matrix.use_conan == true && steps.conan-cache.outputs.cache-hit != 'true'
-      uses: actions/cache/save@v6
+      uses: actions/cache/save@v6.1.0
       with:
         path: ~/.conan2/p
         key: ${{ steps.conan-cache.outputs.cache-primary-key }}
@@ -785,6 +781,19 @@ jobs:
 
         exit 0
 
+    # only now, so that the build and test steps don't see the credentials
+    - name: setup google credentials
+      if: env.SECRET_GOOGLE_CREDENTIALS
+      env:
+        SECRET_GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
+      shell: bash
+      working-directory: ${{ env.GITHUB_WORKSPACE }}
+      run: |
+        mkdir -p gdrive
+        echo "${{ env.SECRET_GOOGLE_CREDENTIALS }}"  > secret.b64
+        openssl base64 -d -A -in secret.b64 -out gdrive/credentials.json
+        echo "GDRIVE_CREDENTIALS=`pwd`/gdrive/credentials.json" >> $GITHUB_ENV
+
     - name: upload to google sheets
       if: github.ref == 'refs/heads/master' && github.event_name == 'push'
       working-directory: ${{ env.RUNNER_WORKSPACE }}
@@ -793,12 +802,12 @@ jobs:
         export SHEET=https://docs.google.com/spreadsheets/d/${{ env.SECRET_RESULTS_SHEET_ID }}
         python nmos-testing/utilities/run-test-suites/gsheetsImport/resultsImporter.py --credentials ${{ env.GDRIVE_CREDENTIALS }} --sheet "$SHEET" --insert --json nmos-testing/results/${{ env.GITHUB_COMMIT }}-*.json || echo "upload failed"
 
-    - uses: actions/upload-artifact@v6
+    - uses: actions/upload-artifact@v6.0.0
       with:
         name: ${{ env.BUILD_NAME }}_badges
         path: ${{ runner.workspace }}/nmos-testing/badges
 
-    - uses: actions/upload-artifact@v6
+    - uses: actions/upload-artifact@v6.0.0
       with:
         name: ${{ env.BUILD_NAME }}_results
         path: ${{ runner.workspace }}/nmos-testing/results
@@ -814,8 +823,13 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
     needs: [build_and_test]
     runs-on: ubuntu-22.04
+    permissions:
+      # to push the 'badges' branch
+      contents: write
     steps:
-    - uses: actions/checkout@v5
+    - uses: actions/checkout@v5.1.0
+      with:
+        persist-credentials: false
 
     - name: set environment variables
       shell: bash
@@ -825,7 +839,7 @@ jobs:
         echo "GITHUB_WORKSPACE=${{ github.workspace }}" >> $GITHUB_ENV
         echo "RUNNER_WORKSPACE=${{ runner.workspace }}" >> $GITHUB_ENV
 
-    - uses: actions/download-artifact@v7
+    - uses: actions/download-artifact@v7.0.0
       with:
         path: ${{ runner.workspace }}/artifacts
 
