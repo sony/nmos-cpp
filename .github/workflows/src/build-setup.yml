@@ -108,7 +108,7 @@
 - name: restore ubuntu packages
   if: runner.os == 'Linux'
   id: debs-cache
-  uses: actions/cache/restore@v6
+  uses: actions/cache/restore@v6.1.0
   with:
     path: ${{ runner.temp }}/debs
     key: debs-${{ matrix.os }}-mdns-${{ matrix.install_mdns }}-${{ hashFiles('.github/workflows/build-test.yml') }}-${{ steps.debs-key.outputs.week }}
@@ -243,7 +243,7 @@
 
 - name: save ubuntu packages
   if: runner.os == 'Linux' && steps.debs-cache.outputs.cache-hit != 'true'
-  uses: actions/cache/save@v6
+  uses: actions/cache/save@v6.1.0
   with:
     path: ${{ runner.temp }}/debs
     key: ${{ steps.debs-cache.outputs.cache-primary-key }}
