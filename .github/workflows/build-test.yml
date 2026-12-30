@@ -5,11 +5,13 @@ name: 'build-test'
 
 on: [pull_request, push]
 
+permissions:
+  contents: read
+
 # secrets:
 #  * GOOGLE_CREDENTIALS - base64 encoded google service account credentials, must be a single line with no whitespace
 #  * RESULTS_SHEET_ID - google sheets id of sheet to upload results to
 env:
-  SECRET_GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
   SECRET_RESULTS_SHEET_ID: ${{ secrets.RESULTS_SHEET_ID }}
 jobs:
   build_and_test:
@@ -105,6 +107,8 @@ jobs:
 
     steps:
     - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
 
     - name: set environment variables
       shell: bash
@@ -154,16 +158,6 @@ jobs:
     - name: install pip
       run: |
         python -m pip install --upgrade pip
-
-    - name: setup google credentials
-      if: env.SECRET_GOOGLE_CREDENTIALS
-      shell: bash
-      working-directory: ${{ env.GITHUB_WORKSPACE }}
-      run: |
-        mkdir -p gdrive
-        echo "${{ env.SECRET_GOOGLE_CREDENTIALS }}"  > secret.b64
-        openssl base64 -d -A -in secret.b64 -out gdrive/credentials.json
-        echo "GDRIVE_CREDENTIALS=`pwd`/gdrive/credentials.json" >> $GITHUB_ENV
 
     - name: install conan
       if: matrix.use_conan == true
@@ -785,6 +779,19 @@ jobs:
 
         exit 0
 
+    # only now, so that the build and test steps don't see the credentials
+    - name: setup google credentials
+      if: env.SECRET_GOOGLE_CREDENTIALS
+      env:
+        SECRET_GOOGLE_CREDENTIALS: ${{ secrets.GOOGLE_CREDENTIALS }}
+      shell: bash
+      working-directory: ${{ env.GITHUB_WORKSPACE }}
+      run: |
+        mkdir -p gdrive
+        echo "${{ env.SECRET_GOOGLE_CREDENTIALS }}"  > secret.b64
+        openssl base64 -d -A -in secret.b64 -out gdrive/credentials.json
+        echo "GDRIVE_CREDENTIALS=`pwd`/gdrive/credentials.json" >> $GITHUB_ENV
+
     - name: upload to google sheets
       if: github.ref == 'refs/heads/master' && github.event_name == 'push'
       working-directory: ${{ env.RUNNER_WORKSPACE }}
@@ -814,8 +821,13 @@ jobs:
     if: github.ref == 'refs/heads/master' && github.event_name == 'push'
     needs: [build_and_test]
     runs-on: ubuntu-22.04
+    permissions:
+      # to push the 'badges' branch
+      contents: write
     steps:
     - uses: actions/checkout@v5
+      with:
+        persist-credentials: false
 
     - name: set environment variables
       shell: bash
